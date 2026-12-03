@@ -167,6 +167,23 @@
       </section>
 
       <section id="configuracoes" class="section">
+        <div class="grid-2" style="margin-bottom:16px">
+          <article class="card">
+            <header class="card-head"><div><h3>Segurança da conta</h3><p>Troque a senha administrativa sempre que necessário.</p></div></header>
+            <form id="form-password">
+              <label class="field">Senha atual<input name="current" type="password" required autocomplete="current-password"></label>
+              <label class="field">Nova senha<input name="new" type="password" minlength="12" required autocomplete="new-password"></label>
+              <label class="field">Repita a nova senha<input name="confirm" type="password" minlength="12" required autocomplete="new-password"></label>
+              <button class="btn primary" type="submit">Alterar senha</button>
+            </form>
+          </article>
+          <article class="card">
+            <header class="card-head"><div><h3>Auditoria de acesso</h3><p>Últimas ações e tentativas de login</p></div>
+              <button class="btn" id="btn-audit">Atualizar</button>
+            </header>
+            <div id="audit-list" class="list compact"><p class="muted small">Clique em Atualizar.</p></div>
+          </article>
+        </div>
         <div class="grid-2">
           <article class="card">
             <header class="card-head"><div><h3>Configurações Rápidas</h3><p>Ajustes aplicados na hora</p></div></header>
