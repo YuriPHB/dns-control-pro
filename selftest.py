@@ -182,6 +182,8 @@ def main() -> int:
 
     dns.stop()
     httpd.shutdown()
+    httpd.server_close()
+    store.close()
 
     total = len(results)
     ok = sum(1 for _, passed, _ in results if passed)
