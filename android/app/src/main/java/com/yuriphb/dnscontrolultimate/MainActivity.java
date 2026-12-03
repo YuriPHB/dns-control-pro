@@ -1,7 +1,10 @@
 package com.yuriphb.dnscontrolultimate;
 
 import android.app.Activity;
+import android.app.AlertDialog;
+import android.content.Intent;
 import android.os.Bundle;
+import android.os.Build;
 import android.text.InputType;
 import android.view.View;
 import android.widget.Button;
@@ -53,6 +56,50 @@ public class MainActivity extends Activity {
                 String uri = request.getUrl().toString();
                 return !isSameOrigin(uri);
             }
+        });
+        EditText blocked = new EditText(this);
+        blocked.setSingleLine(true);
+        blocked.setHint("Bloquear: dominio1.com,dominio2.com");
+        blocked.setText(getSharedPreferences("dns", MODE_PRIVATE)
+                .getString("blocked", "doubleclick.net,googlesyndication.com"));
+        layout.addView(blocked);
+        Button saveBlocked = new Button(this);
+        saveBlocked.setText("Salvar lista de bloqueio local");
+        layout.addView(saveBlocked);
+        saveBlocked.setOnClickListener(v -> {
+            getSharedPreferences("dns", MODE_PRIVATE).edit().putString(
+                    "blocked", blocked.getText().toString().trim()).apply();
+            android.widget.Toast.makeText(this, "Regras locais salvas",
+                    android.widget.Toast.LENGTH_SHORT).show();
+        });
+        Button startDns = new Button(this);
+        startDns.setText("Ativar servidor DNS LAN (porta 5300)");
+        layout.addView(startDns);
+        startDns.setOnClickListener(v -> new AlertDialog.Builder(this)
+                .setTitle("Servidor DNS experimental")
+                .setMessage("Ativar DNS UDP na porta 5300 para aparelhos da rede privada? "
+                    + "A porta 53 requer redirecionamento no roteador ou permissões especiais. "
+                    + "Use apenas em redes próprias ou autorizadas.")
+                .setNegativeButton("Cancelar", null)
+                .setPositiveButton("Ativar", (dialog, which) -> {
+                    if (Build.VERSION.SDK_INT >= 33 &&
+                            checkSelfPermission("android.permission.POST_NOTIFICATIONS")
+                                    != android.content.pm.PackageManager.PERMISSION_GRANTED) {
+                        requestPermissions(new String[]{
+                            "android.permission.POST_NOTIFICATIONS"}, 11);
+                    }
+                    Intent service = new Intent(this, DnsService.class);
+                    service.setAction(DnsService.ACTION_START);
+                    if (Build.VERSION.SDK_INT >= 26) startForegroundService(service);
+                    else startService(service);
+                }).show());
+        Button stopDns = new Button(this);
+        stopDns.setText("Parar servidor DNS");
+        layout.addView(stopDns);
+        stopDns.setOnClickListener(v -> {
+            Intent service = new Intent(this, DnsService.class);
+            service.setAction(DnsService.ACTION_STOP);
+            startService(service);
         });
         layout.addView(web, new LinearLayout.LayoutParams(-1, 0, 1));
         connect.setOnClickListener(v -> {
