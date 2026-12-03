@@ -66,8 +66,8 @@ class Handler(BaseHTTPRequestHandler):
         if body:
             self.wfile.write(body)
 
-    def _json(self, payload, code: int = 200):
-        self._send(code, json.dumps(payload, ensure_ascii=False).encode("utf-8"))
+    def _json(self, payload, code: int = 200, extra=None):
+        self._send(code, json.dumps(payload, ensure_ascii=False).encode("utf-8"), extra=extra)
 
     def _error(self, message: str, code: int = 400):
         self._json({"error": message}, code)
