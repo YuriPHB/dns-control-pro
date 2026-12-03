@@ -131,6 +131,7 @@ function render() {
 
   renderUsers(data);
   renderDomains(data);
+  renderSchedules(data);
   renderActivity(data);
   renderDevices(data);
   renderSettings(data);
@@ -637,4 +638,42 @@ document.getElementById("btn-audit")?.addEventListener("click", async () => {
     }
     if (!result.rows.length) list.textContent = "Nenhuma ação registrada.";
   } catch (error) { list.textContent = error.message; }
+});
+
+function renderSchedules(data) {
+  const select = document.getElementById("schedule-domain");
+  if (!select || !data.domains) return;
+  const old = select.value;
+  select.innerHTML = data.domains.map((d) => '<option value="' + d.id + '">' + esc(d.domain) + '</option>').join("");
+  if ([...select.options].some((o) => o.value === old)) select.value = old;
+  const list = document.getElementById("schedules-list");
+  list.innerHTML = (data.schedules || []).map((s) => {
+    const days = s.days.map((day) => day + 1).join(",");
+    return '<div class="row"><div class="row-main"><strong>' + esc(s.domain) + '</strong>' +
+      '<div class="row-sub">Dias ' + esc(days) + ' · ' + esc(s.start) + '–' + esc(s.end) +
+      '</div></div><button class="btn" data-schedule-remove="' + s.domain_id + '">Remover horário</button></div>';
+  }).join("") || '<div class="empty">Sem horários especiais. O bloqueio segue a configuração normal.</div>';
+}
+document.getElementById("form-schedule")?.addEventListener("submit", async (event) => {
+  event.preventDefault();
+  const days = document.getElementById("schedule-days").value.split(",").map((x) => Number(x.trim()) - 1);
+  try {
+    await api("/api/schedules", {method:"POST", body:JSON.stringify({
+      domain_id:Number(document.getElementById("schedule-domain").value),
+      days, start:document.getElementById("schedule-start").value,
+      end:document.getElementById("schedule-end").value
+    })});
+    toast("Horário salvo", "O servidor DNS aplicará a regra.");
+    await refresh();
+  } catch (error) { toast("Erro no horário",error.message,true); }
+});
+document.addEventListener("click", async (event) => {
+  const button = event.target.closest("[data-schedule-remove]");
+  if (!button) return;
+  try {
+    await api("/api/schedules/remove", {method:"POST",
+      body:JSON.stringify({domain_id:Number(button.dataset.scheduleRemove)})});
+    toast("Horário removido");
+    await refresh();
+  } catch (error) { toast("Erro ao remover",error.message,true); }
 });
