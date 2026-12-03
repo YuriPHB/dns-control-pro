@@ -394,3 +394,18 @@ button { font: inherit; }
   .donut-wrap { flex-direction: column; }
   .legend { width: 100%; }
 }
+
+/* Menu de navegacao funcional em telas pequenas, inclusive Android. */
+.mobile-nav { display: none; }
+@media (max-width: 900px) {
+  .mobile-nav {
+    display: flex; position: sticky; top: 0; z-index: 25;
+    overflow-x: auto; gap: 4px; padding: 8px 10px;
+    background: #0b1220; border-bottom: 1px solid #1e293b;
+  }
+  .mobile-nav .nav-item {
+    display: inline-flex; flex: 1 0 auto; min-width: 65px;
+    justify-content: center; font-size: 12px; padding: 9px 6px;
+  }
+  .mobile-nav .nav-item svg { display: none; }
+}
