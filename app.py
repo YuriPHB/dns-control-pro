@@ -10,7 +10,6 @@ from __future__ import annotations
 
 import argparse
 import getpass
-import os
 import json
 import random
 import socket
@@ -31,6 +30,7 @@ BASE = Path(__file__).resolve().parent
 DEFAULT_CONFIG = {
     "dns_port": 53,
     "web_port": 8080,
+    "web_host": "127.0.0.1",
     "upstreams": ["1.1.1.1", "8.8.8.8"],
     "dedupe_seconds": 45,
     "retention_days": 30,
@@ -132,6 +132,7 @@ def main() -> int:
     parser = argparse.ArgumentParser(description="DNS Control Pro — bloqueio de dominios e painel local")
     parser.add_argument("--dns-port", type=int, default=None, help="porta do DNS (padrao: 53)")
     parser.add_argument("--web-port", type=int, default=None, help="porta do painel (padrao: 8080)")
+    parser.add_argument("--web-host", default=None, help="IP de escuta do painel (padrao: localhost)")
     parser.add_argument("--db", default=None, help="arquivo do banco SQLite")
     parser.add_argument("--config", default=str(BASE / "config.json"))
     parser.add_argument("--demo", action="store_true", help="gera trafego de exemplo")
@@ -145,6 +146,7 @@ def main() -> int:
     cfg = load_config(Path(args.config))
     dns_port = args.dns_port or int(cfg["dns_port"])
     web_port = args.web_port or int(cfg["web_port"])
+    web_host = args.web_host or str(cfg.get("web_host", "127.0.0.1"))
     db_path = Path(args.db) if args.db else BASE / ("dns-control-demo.db" if args.demo else "dns-control.db")
 
     store = Store(db_path)
@@ -203,7 +205,7 @@ def main() -> int:
             print("    O painel vai abrir mesmo assim.")
 
     try:
-        httpd = make_server(store, dns, port=web_port, security=security)
+        httpd = make_server(store, dns, host=web_host, port=web_port, security=security)
     except OSError as exc:
         print("[!] Nao foi possivel abrir o painel na porta %d: %s" % (web_port, exc))
         return 1
@@ -216,7 +218,7 @@ def main() -> int:
         threading.Thread(target=demo_loop, args=(store, stop), daemon=True).start()
 
     ip = lan_ip()
-    print_banner(ip, web_port, dns_port, dns_ok, db_path)
+    print_banner(ip if web_host not in ("127.0.0.1", "::1", "localhost") else "127.0.0.1", web_port, dns_port, dns_ok, db_path)
     url = "http://127.0.0.1:%d" % web_port
     if cfg.get("open_browser", True) and not args.no_open:
         threading.Timer(1.0, lambda: webbrowser.open(url)).start()
