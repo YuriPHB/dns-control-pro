@@ -695,3 +695,6 @@ document.getElementById("btn-netstat")?.addEventListener("click", () => diagnost
   "/api/diagnostics/connections", {}));
 document.getElementById("btn-lookup")?.addEventListener("click", () => diagnosticRequest(
   "/api/diagnostics/lookup", {domain:document.getElementById("diag-domain").value.trim()}));
+
+document.getElementById("btn-neighbors")?.addEventListener("click", () => diagnosticRequest(
+  "/api/diagnostics/neighbors", {}));
