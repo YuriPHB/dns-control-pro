@@ -368,11 +368,11 @@ class Handler(BaseHTTPRequestHandler):
             self.dns.refresh_rules(force=True)
 
 
-def make_server(store, dns, host: str = "127.0.0.1", port: int = 8080, security=None) -> ThreadingHTTPServer:
+def make_server(store, dns, host: str = "127.0.0.1", port: int = 8080, security=None, https_enabled: bool = False) -> ThreadingHTTPServer:
     if security is None or not security.is_configured():
         raise ValueError("Configure uma senha administrativa antes de iniciar o painel")
     handler = type("BoundHandler", (Handler,), {"store": store, "dns": dns, "security": security})
     httpd = ThreadingHTTPServer((host, port), handler)
     httpd.daemon_threads = True
-    httpd.https_enabled = False
+    httpd.https_enabled = bool(https_enabled)
     return httpd
