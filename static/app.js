@@ -607,3 +607,34 @@ document.addEventListener("click", async (event) => {
     toast("Aparelho renomeado");
   } catch (error) { toast("Erro", error.message, true); }
 });
+
+document.getElementById("form-password")?.addEventListener("submit", async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const current = form.elements.current.value;
+  const next = form.elements.new.value;
+  if (next !== form.elements.confirm.value) {
+    toast("As novas senhas nao coincidem", "", true);
+    return;
+  }
+  try {
+    await api("/api/password", { method: "POST", body: JSON.stringify({ current, new: next }) });
+    form.reset();
+    window.location.assign("/login");
+  } catch (error) { toast("Nao foi possivel trocar a senha", error.message, true); }
+});
+document.getElementById("btn-audit")?.addEventListener("click", async () => {
+  const list = document.getElementById("audit-list");
+  try {
+    const result = await api("/api/audit");
+    list.textContent = "";
+    for (const item of result.rows) {
+      const row = document.createElement("div");
+      row.className = "row";
+      row.textContent = new Date(item.ts * 1000).toLocaleString("pt-BR") +
+        " · " + item.action + " · " + item.ip + " · " + (item.detail || "");
+      list.appendChild(row);
+    }
+    if (!result.rows.length) list.textContent = "Nenhuma ação registrada.";
+  } catch (error) { list.textContent = error.message; }
+});
