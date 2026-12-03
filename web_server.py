@@ -159,6 +159,17 @@ class Handler(BaseHTTPRequestHandler):
         path = urlparse(self.path).path
         if path == "/favicon.ico":
             return self._send(204)
+        if path == "/api/agent/alerts":
+            auth = self.headers.get("Authorization", "")
+            token = auth[7:] if auth.startswith("Bearer ") else ""
+            if not self.security.valid_agent_token(token):
+                return self._error("Token do agente invalido", 401)
+            from urllib.parse import parse_qs
+            try:
+                after = int(parse_qs(urlparse(self.path).query).get("after", ["0"])[0])
+            except ValueError:
+                return self._error("Marcador invalido", 400)
+            return self._json(self.security.blocked_events(after))
         if path == "/login":
             if self._session():
                 return self._send(302, b"", "text/plain", {"Location": "/"})
