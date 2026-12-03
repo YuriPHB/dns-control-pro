@@ -20,11 +20,15 @@ from pathlib import Path
 from db import Store
 from dns_server import DNSServer
 from web_server import make_server
+from security.store import SecurityStore
+import urllib.error
 
 DNS_PORT = 5353
 WEB_PORT = 8099
 BASE = "http://127.0.0.1:%d" % WEB_PORT
 results = []
+SESSION_COOKIE = ""
+CSRF = ""
 
 
 def check(name: str, ok: bool, detail: str = "") -> None:
@@ -56,6 +60,10 @@ def rcode(data) -> int:
 def http(path: str, method: str = "GET", payload=None):
     data = None
     headers = {}
+    if SESSION_COOKIE:
+        headers["Cookie"] = SESSION_COOKIE
+    if CSRF and method != "GET":
+        headers["X-CSRF-Token"] = CSRF
     if payload is not None:
         data = json.dumps(payload).encode("utf-8")
         headers["Content-Type"] = "application/json"
@@ -73,12 +81,30 @@ def main() -> int:
     store = Store(tmp)
     dns = DNSServer(store, port=DNS_PORT, turbo_ttl=0)
     dns.start()
-    httpd = make_server(store, dns, port=WEB_PORT)
+    security = SecurityStore(store)
+    security.set_password("SenhaSeguraTeste2026")
+    httpd = make_server(store, dns, port=WEB_PORT, security=security)
     threading.Thread(target=httpd.serve_forever, daemon=True).start()
     time.sleep(0.4)
 
     print("\nDNS Control Pro — teste automatico")
     print("-" * 46)
+
+    # Exigir login antes de expor qualquer informacao administrativa.
+    try:
+        http("/api/overview")
+        protected = False
+    except urllib.error.HTTPError as exc:
+        protected = exc.code == 401
+    check("API protegida sem login", protected)
+    global SESSION_COOKIE, CSRF
+    login_request = urllib.request.Request(
+        BASE + "/api/login", data=json.dumps({"password": "SenhaSeguraTeste2026"}).encode(),
+        headers={"Content-Type": "application/json"}, method="POST")
+    with urllib.request.urlopen(login_request, timeout=5) as response:
+        SESSION_COOKIE = response.headers["Set-Cookie"].split(";", 1)[0]
+        CSRF = json.load(response)["csrf"]
+    check("login cria sessao e CSRF", bool(SESSION_COOKIE and CSRF))
 
     # 1. bloqueio de fabrica (doubleclick.net)
     data = dns_query("doubleclick.net")
