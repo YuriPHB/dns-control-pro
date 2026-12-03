@@ -89,7 +89,8 @@ class DNSServer:
         self.upstreams = tuple(upstreams)
         self.dedupe_seconds = max(0, int(dedupe_seconds))
         self.timeout = timeout
-        self.turbo_ttl = max(0, int(turbo_ttl))
+        self._base_turbo = max(0, int(turbo_ttl))
+        self.turbo_ttl = self._base_turbo
 
         self._sock = None
         self._tcp_sock = None
@@ -166,6 +167,8 @@ class DNSServer:
         return False, UNKNOWN_CATEGORY
 
     def set_turbo(self, enabled: bool) -> None:
+        """Liga/desliga o cache de respostas (ajuste do painel)."""
+        self.turbo_ttl = self._base_turbo if enabled else 0
         if not enabled:
             with self._cache_lock:
                 self._cache.clear()

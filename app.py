@@ -151,6 +151,8 @@ def main() -> int:
         dedupe_seconds=int(cfg.get("dedupe_seconds", 45)),
         turbo_ttl=int(cfg.get("turbo_ttl", 60)),
     )
+    if not store.settings().get("turbo", True):
+        dns.set_turbo(False)
     dns_ok = False
     if not args.no_dns:
         try:

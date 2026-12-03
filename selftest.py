@@ -129,6 +129,8 @@ def main() -> int:
     settings = http("/api/settings", "PATCH", {"turbo": False, "detailed_logs": False})
     check("ajustes sao salvos", settings["settings"]["turbo"] is False and settings["settings"]["detailed_logs"] is False)
 
+    check("modo turbo desliga o cache", dns.turbo_ttl == 0 and not dns._cache)
+
     # 9. desativar usuario
     http("/api/users/%d" % user["id"], "PATCH", {"active": False})
     overview = http("/api/overview")

@@ -175,7 +175,7 @@ As configurações de porta, upstream e retenção ficam em `config.json`:
 python selftest.py
 ```
 
-Sobe DNS e painel em portas alternativas (5353/8099), envia consultas falsas e valida bloqueio, subdomínios, liberação, API, banco, CSV e entrega do painel — **22 verificações, sem precisar de administrador**.
+Sobe DNS e painel em portas alternativas (5353/8099), envia consultas falsas e valida bloqueio, subdomínios, liberação, API, banco, CSV e entrega do painel — **23 verificações, sem precisar de administrador**.
 
 ## Solução de problemas
 
