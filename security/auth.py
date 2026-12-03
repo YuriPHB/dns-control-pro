@@ -1,7 +1,6 @@
 """Primitivas de autenticacao adaptadas do NetWatch DNS.
 
-Ainda nao conectadas ao painel: integracao de sessoes e migracao do SQLite
-serao realizadas numa etapa separada, acompanhadas de testes HTTP.
+Utilizadas pelo painel protegido do DNS Control Ultimate.
 """
 from __future__ import annotations
 
