@@ -1,0 +1,21 @@
+services:
+  dns-control:
+    build: .
+    restart: unless-stopped
+    cap_add:
+      - NET_BIND_SERVICE
+    ports:
+      - "53:53/udp"
+      - "53:53/tcp"
+      # HTTP administrativo acessivel apenas localmente.
+      # Configure um proxy HTTPS / VPN para acesso remoto.
+      - "127.0.0.1:8080:8080/tcp"
+    volumes:
+      - dns-data:/data
+    security_opt:
+      - no-new-privileges:true
+    read_only: true
+    tmpfs:
+      - /tmp
+volumes:
+  dns-data:
