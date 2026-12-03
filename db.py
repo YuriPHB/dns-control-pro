@@ -106,6 +106,15 @@ class Store:
         self._conn.execute("PRAGMA synchronous=NORMAL")
         with self._lock:
             self._conn.executescript(SCHEMA)
+            self._conn.execute("""
+                CREATE TABLE IF NOT EXISTS domain_schedules (
+                    domain_id INTEGER PRIMARY KEY,
+                    days TEXT NOT NULL,
+                    start_time TEXT NOT NULL,
+                    end_time TEXT NOT NULL,
+                    FOREIGN KEY(domain_id) REFERENCES domains(id) ON DELETE CASCADE
+                )
+            """)
             if "name" not in {r["name"] for r in self._conn.execute("PRAGMA table_info(devices)")}:
                 self._conn.execute("ALTER TABLE devices ADD COLUMN name TEXT NOT NULL DEFAULT ''")
             empty = self._conn.execute("SELECT COUNT(*) FROM domains").fetchone()[0] == 0
@@ -305,8 +314,44 @@ class Store:
 
     def delete_domain(self, domain_id: int) -> None:
         with self._lock:
+            self._conn.execute("DELETE FROM domain_schedules WHERE domain_id = ?", (domain_id,))
             self._conn.execute("DELETE FROM domains WHERE id = ?", (domain_id,))
             self._conn.commit()
+
+    def set_schedule(self, domain_id: int, days, start, end) -> dict | None:
+        from policy import validate_schedule
+        import json
+        days, start, end = validate_schedule(days, start, end)
+        with self._lock:
+            row = self._conn.execute("SELECT id FROM domains WHERE id=?", (domain_id,)).fetchone()
+            if row is None:
+                return None
+            self._conn.execute(
+                "INSERT INTO domain_schedules(domain_id,days,start_time,end_time) "
+                "VALUES(?,?,?,?) ON CONFLICT(domain_id) DO UPDATE SET "
+                "days=excluded.days,start_time=excluded.start_time,end_time=excluded.end_time",
+                (domain_id, json.dumps(days), start, end))
+            self._conn.commit()
+        return {"domain_id":domain_id,"days":days,"start":start,"end":end}
+
+    def delete_schedule(self, domain_id: int) -> None:
+        with self._lock:
+            self._conn.execute("DELETE FROM domain_schedules WHERE domain_id=?", (domain_id,))
+            self._conn.commit()
+
+    def list_schedules(self) -> list[dict]:
+        import json
+        rows = self._conn.execute(
+            "SELECT d.domain,s.domain_id,s.days,s.start_time,s.end_time "
+            "FROM domain_schedules s JOIN domains d ON d.id=s.domain_id "
+            "ORDER BY d.domain").fetchall()
+        return [{"domain":r["domain"],"domain_id":r["domain_id"],
+                 "days":json.loads(r["days"]),"start":r["start_time"],
+                 "end":r["end_time"]} for r in rows]
+
+    def schedule_rules(self) -> dict:
+        return {r["domain"]: (r["days"], r["start"], r["end"])
+                for r in self.list_schedules()}
 
     def blocklist(self) -> dict[str, tuple[bool, str]]:
         """Mapa dominio -> (bloqueado, categoria) usado pelo servidor DNS."""
@@ -385,6 +430,7 @@ class Store:
         return {
             "users": self.list_users(),
             "domains": self.list_domains(),
+            "schedules": self.list_schedules(),
             "recent": recent,
             "devices": self.list_devices(),
             "categories": categories,
