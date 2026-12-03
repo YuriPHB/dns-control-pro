@@ -677,3 +677,21 @@ document.addEventListener("click", async (event) => {
     await refresh();
   } catch (error) { toast("Erro ao remover",error.message,true); }
 });
+
+async function diagnosticRequest(path, payload) {
+  const output = document.getElementById("diag-result");
+  output.textContent = "Executando diagnóstico...";
+  try {
+    const result = await api(path, { method:"POST", body: JSON.stringify(payload) });
+    output.textContent = result.output || (result.ips || []).join("\n") || result.error || result.message || "Concluído.";
+  } catch (error) { output.textContent = error.message; }
+}
+document.getElementById("btn-trace")?.addEventListener("click", () => diagnosticRequest(
+  "/api/diagnostics/traceroute", {
+    target:document.getElementById("diag-ip").value.trim(),
+    authorized:document.getElementById("diag-authorized").checked
+  }));
+document.getElementById("btn-netstat")?.addEventListener("click", () => diagnosticRequest(
+  "/api/diagnostics/connections", {}));
+document.getElementById("btn-lookup")?.addEventListener("click", () => diagnosticRequest(
+  "/api/diagnostics/lookup", {domain:document.getElementById("diag-domain").value.trim()}));
