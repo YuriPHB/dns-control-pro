@@ -13,6 +13,33 @@
 
 O servidor DNS fica disponivel na porta 53 para os clientes configurados para usá-lo. O **painel administrativo**, por seguranca, usa somente `127.0.0.1:8080` inicialmente. Para acesso em outro aparelho (inclusive Android), use VPN ou reverse proxy HTTPS configurado pelo administrador. Nao encaminhe a porta HTTP 8080 diretamente para a Internet.
 
+## Executavel para Windows (sem instalar Python)
+
+A rotina `CI DNS Control Ultimate` no GitHub Actions cria o pacote
+`DNS-Control-Ultimate-Windows` depois que os testes Windows passam.
+Acesse a aba **Actions**, abra a execucao verde mais recente da ramificacao
+`integracao-profissional` e baixe o artefato ZIP em **Artifacts**.
+Extraia a pasta inteira e execute `DNS-Control-Ultimate.exe`. No Windows,
+a porta DNS 53 solicita privilegios de administrador. O ZIP inclui tambem
+o executavel do agente de avisos, que usa `DNS_AGENT_TOKEN`.
+
+Esses executaveis sao compilações de desenvolvimento, nao um instalador
+assinando/validado em hardware real. Se o antivirus alertar, verifique
+a origem no proprio GitHub; nao desative o antivirus por conta disso.
+
+## Redes autorizadas e HTTPS
+
+`config.json` inclui `allowed_networks`: por padrao aceita redes
+RFC1918, loopback e CGNAT, negando consultas DNS de IPs externos com REFUSED.
+Para redes de laboratorio autorizadas, ajuste a lista explicitamente.
+O painel web continua limitado ao localhost por padrao.
+
+Se configurar um proxy HTTPS para acesso remoto, defina
+`"external_https": true` em `config.json` **e use sempre a URL HTTPS**
+para login; isso marca o cookie de sessao como Secure. Caso use HTTP
+localhost para desenvolvimento, deixe essa configuracao falsa.
+Nao confie apenas em HTTPS sem autenticar acesso e restringir rede.
+
 ## Recursos ja integrados nesta ramificacao
 
 - DNS UDP/TCP, bloqueio por dominio e subdominio, cache e log SQLite do DNS Control Pro.
@@ -20,7 +47,9 @@ O servidor DNS fica disponivel na porta 53 para os clientes configurados para us
 - Exportacao CSV neutralizada para formulas e cabecalhos HTTP de seguranca.
 - Diagnostico ping de IP privado confirmado como autorizado, sem varredura automatica.
 - Agente opt-in para Windows/Linux: avisos de dominios bloqueados por credencial revogavel.
-- Backup SQLite consistente e arquivo de servico Linux systemd.
+- Nomeacao de aparelhos e auditoria/trilha de acesso no painel.
+- Web app com manifesto para atalho no Android, sem APK nativo.
+- Backup SQLite consistente, servico Linux systemd e Docker Compose com volume persistente.
 - Testes de seguranca e regressao no GitHub Actions (Linux e Windows).
 
 ## Agente de avisos nos computadores
