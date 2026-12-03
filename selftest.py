@@ -106,6 +106,12 @@ def main() -> int:
         CSRF = json.load(response)["csrf"]
     check("login cria sessao e CSRF", bool(SESSION_COOKIE and CSRF))
 
+    # Rede externa nao pode usar este servidor como resolvedor aberto.
+    fake_question = (b"\\x42\\x42" + b"\\x01\\x00" + b"\\x00\\x01" + b"\\x00\\x00" * 3
+                     + b"\\x07example\\x03com\\x00\\x00\\x01\\x00\\x01")
+    refused = dns._resolve(fake_question, "8.8.8.8")
+    check("IP externo nao autorizado recebe REFUSED", rcode(refused) == 5)
+
     # 1. bloqueio de fabrica (doubleclick.net)
     data = dns_query("doubleclick.net")
     check("dominio bloqueado de fabrica responde NXDOMAIN", rcode(data) == 3, "rcode=%d" % rcode(data))
