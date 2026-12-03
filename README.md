@@ -1,196 +1,209 @@
 # DNS Control Pro
 
-> Console de controle e monitoramento de DNS para redes locais — gestão de usuários, bloqueio de domínios por categoria e acompanhamento de tráfego em tempo real.
+[![Python 3.10+](https://img.shields.io/badge/python-3.10%2B-3776ab.svg)](https://www.python.org/)
+[![Windows](https://img.shields.io/badge/Windows-pronto%20para%20usar-0078d4.svg)](#in%C3%ADcio-r%C3%A1pido)
+[![Sem dependências](https://img.shields.io/badge/depend%C3%AAncias-biblioteca%20padr%C3%A3o-3da639.svg)](#requisitos)
+[![SQLite](https://img.shields.io/badge/dados-SQLite%20local-003b57.svg)](#dados-e-privacidade)
 
-![React](https://img.shields.io/badge/React-19-61DAFB?logo=react&logoColor=white)
-![TypeScript](https://img.shields.io/badge/TypeScript-5-3178C6?logo=typescript&logoColor=white)
-![Vite](https://img.shields.io/badge/Vite-6-646CFF?logo=vite&logoColor=white)
-![Tailwind CSS](https://img.shields.io/badge/Tailwind_CSS-3-06B6D4?logo=tailwindcss&logoColor=white)
-![Electron](https://img.shields.io/badge/Desktop-Electron-47848F?logo=electron&logoColor=white)
-![Capacitor](https://img.shields.io/badge/Mobile-Capacitor-119EFF?logo=capacitor&logoColor=white)
+Filtro de DNS com painel de controle para a rede de casa: **bloqueie domínios por categoria** e veja, em tempo real, **o que cada aparelho está acessando**.
 
-## Visão geral
+Tudo roda em um único PC com Windows, sem nuvem, sem conta e **sem instalar bibliotecas**: só Python 3.10+.
 
-O **DNS Control Pro** é um console administrativo para quem precisa saber **quem está acessando o quê** em uma rede local. A interface reúne, em um único painel, a gestão dos usuários da rede, a lista de domínios filtrados por categoria e o volume de tráfego — com atualização contínua e leitura rápida de indicadores.
+> Esta versão substitui a antiga interface em React/Electron, que era apenas uma maquete com dados fictícios. Agora o bloqueio é real, os dados são gravados em SQLite e o painel abre com um duplo clique no `.bat`.
 
-O projeto foi pensado para rodar em três formatos a partir da mesma base de código: **web** (deploy na Vercel), **desktop** (Electron para Windows) e **mobile** (Android e iOS via Capacitor).
+## O que ele faz
 
-## Status atual
+- **Bloqueia de verdade**: o PC passa a ser o DNS da rede; domínios da lista respondem *NXDOMAIN* (o site “não existe”) e **todos os subdomínios** caem junto.
+- **Repassa o resto**: consultas permitidas vão para Cloudflare/Google e voltam normalmente, sem lentidão perceptível.
+- **Mostra quem acessa o quê**: IP do aparelho, domínio, categoria, horário e se foi bloqueado.
+- **Organiza por usuário**: cada perfil tem um link de acesso e pode ter aparelhos vinculados por IP, com contagem própria de consultas.
+- **Painel ao vivo**: indicadores, gráfico das últimas 24 horas, distribuição por categoria, atividade recente e exportação em CSV.
 
-> **Este repositório contém a camada de interface (front-end).**
+## Como funciona
 
-- Os dados de usuários, domínios e categorias vêm de *mocks* declarados em `src/pages/Index.tsx`.
-- O gráfico de tráfego é **simulado** (valores aleatórios gerados a cada 3 segundos).
-- Ainda não existe backend, banco de dados, autenticação ou integração com um servidor DNS real.
-- As alterações (criar/remover usuário, bloquear domínio) vivem apenas no estado da aplicação e são perdidas ao recarregar a página.
+1. O PC roda um servidor DNS na porta 53 (`dns_server.py`).
+2. Um aparelho da rede pergunta “onde fica `www.instagram.com`?”.
+3. O Pro verifica a lista de bloqueio:
+   - **bloqueado** → devolve *NXDOMAIN* e registra a tentativa;
+   - **liberado** → repassa ao DNS upstream, devolve a resposta e registra a consulta.
+4. O painel (`http://IP-DO-PC:8080`) atualiza sozinho a cada 3 segundos.
 
-## Funcionalidades
+## Início rápido
 
-### Dashboard
+**Requisito:** Windows com [Python 3.10 ou superior](https://www.python.org/downloads/) — na instalação, marque **“Add Python to PATH”**.
 
-- Indicadores de topo: usuários ativos, tráfego do dia, domínios bloqueados e status do sistema.
-- **Tráfego em tempo real**: gráfico de área com a janela das últimas 24 horas, atualizado automaticamente a cada 3 segundos.
-- **Distribuição por categoria**: gráfico de pizza com o total de requisições agrupadas por categoria de domínio.
-- **Atividade recente** e **Configurações rápidas** (notificações, logs detalhados, modo turbo e exportação de relatório).
+1. Dê **duplo clique em `iniciar-dns-control.bat`**.
+   O arquivo pede permissão de administrador automaticamente (a porta 53 exige isso), inicia o DNS e abre o painel no navegador.
+2. No console aparece:
 
-### Gestão de usuários
+   ```
+   DNS Control Pro
+   ==========================================================
+   Painel:     http://192.168.0.10:8080
+   DNS local:  192.168.0.10:53   (bloqueio ativo)
+   Banco:      dns-control.db
+   ==========================================================
+   ```
 
-- Cadastro de usuário com nome e e-mail, gerando automaticamente um link de acesso no formato `dns://nome-identificador`.
-- Cópia do link de acesso para a área de transferência.
-- Ativação/desativação do acesso e remoção do usuário.
-- Busca instantânea por nome ou e-mail.
-- Exibição de dispositivos conectados, volume de tráfego e último acesso de cada usuário.
+3. Aponte o DNS do roteador (ou dos aparelhos) para o IP mostrado e navegue.
 
-### Filtros de domínio
+### Sem configurar nada (modo demonstração)
 
-- Lista de domínios com categoria e volume de requisições.
-- Alternância de bloqueio/liberação por domínio, refletida no indicador de domínios bloqueados.
+```bat
+iniciar-dns-control.bat --demo
+```
 
-### Experiência
+Gera usuários, aparelhos e consultas de exemplo para você conhecer o painel, usando um banco separado (`dns-control-demo.db`).
 
-- Tema escuro com destaque em ciano, sidebar fixa no desktop e navegação compacta no mobile.
-- Feedback de ações por *toasts* (shadcn/ui + Sonner).
-- Interface em português do Brasil.
+### Sem permissão de administrador
 
-## Stack técnica
+```bat
+python app.py --dns-port 5353
+```
 
-| Camada | Tecnologia |
+O painel continua funcionando; só o DNS fica em outra porta (útil para testar sem mexer na rede).
+
+### Só o painel
+
+```bat
+python app.py --no-dns
+```
+
+## Apontar a rede para este DNS
+
+### Opção A — no roteador (recomendado, vale para todos os aparelhos)
+
+No painel do roteador, procure **DHCP / LAN → DNS primário** e coloque o IP do PC (ex.: `192.168.0.10`). Reinicie o Wi‑Fi dos aparelhos ou aguarde a renovação do DHCP.
+
+> Dica: deixe o IP do PC fixo (reserva de DHCP) para ele não mudar.
+
+### Opção B — aparelho por aparelho
+
+- **Android**: Wi‑Fi → rede → *Configurações avançadas* → DNS 1 = IP do PC (modo “Estático”).
+- **iPhone/iPad**: Wi‑Fi → ⓘ da rede → *Configurar DNS* → Manual → adicione o IP do PC.
+- **Windows**: Configurações → Rede → Propriedades → DNS → Manual → IP do PC.
+
+### Firewall do Windows
+
+Se o painel não abrir no celular ou o DNS não responder, libere as portas em um **PowerShell como administrador**:
+
+```powershell
+netsh advfirewall firewall add rule name="DNS Control Pro DNS" dir=in action=allow protocol=UDP localport=53
+netsh advfirewall firewall add rule name="DNS Control Pro DNS TCP" dir=in action=allow protocol=TCP localport=53
+netsh advfirewall firewall add rule name="DNS Control Pro Painel" dir=in action=allow protocol=TCP localport=8080
+```
+
+## O painel
+
+| Seção | O que mostra |
 | --- | --- |
-| UI | React 19 + TypeScript |
-| Build | Vite |
-| Estilo | Tailwind CSS + shadcn/ui (Radix UI) |
-| Gráficos | Recharts |
-| Roteamento | React Router |
-| Formulários e validação | React Hook Form + Zod |
-| Ícones | Lucide React |
-| Desktop | Electron + electron-builder |
-| Mobile | Capacitor 7 (Android e iOS) |
-| CI | GitHub Actions (APK Android) |
+| **Dashboard** | Usuários ativos, tráfego de hoje, domínios bloqueados, status do DNS, gráfico das últimas 24 h e pizza por categoria |
+| **Usuários** | Criar, ativar/desativar, remover, copiar link `dns://…` e abrir detalhes com aparelhos vinculados |
+| **Domínios** | Lista de bloqueio com categoria, consultas do dia e chave para bloquear/liberar na hora |
+| **Monitoramento** | Atividade recente (domínio, IP, categoria, horário) e aparelhos que consultaram o DNS |
+| **Configurações** | Notificações, logs detalhados, modo turbo e download do relatório CSV |
+
+## Bloqueio de domínios
+
+- A comparação é **exata + subdomínios**: bloquear `instagram.com` também bloqueia `www.instagram.com` e `scontent.cdninstagram.com`.
+- Já vêm bloqueados de fábrica: `doubleclick.net`, `googlesyndication.com`, `google-analytics.com` e `hotjar.com` (anúncios e rastreio).
+- O restante da lista inicial (redes sociais, jogos, streaming, notícias, nuvem) entra **liberado** — você decide o que bloquear.
+- Ao adicionar um domínio pela interface, ele entra bloqueado e a regra vale imediatamente, sem reiniciar.
+
+### Por que um site bloqueado ainda abre às vezes?
+
+O aparelho ou o navegador pode ter a resposta em cache. Saída: desligar e ligar o Wi‑Fi do aparelho, fechar e abrir o navegador, ou limpar o cache de DNS (`ipconfig /flushdns` no Windows).
+
+## Usuários e aparelhos
+
+- Cada usuário recebe um **link de acesso** (`dns://nome-identificador`) que pode ser copiado no painel.
+- Para medir o tráfego por pessoa, **vincule o IP do aparelho** ao usuário (botão de detalhes → “Vincular aparelho por IP”). Os IPs que já consultaram o DNS aparecem como sugestão.
+- O painel soma as consultas de todos os aparelhos vinculados e mostra o último acesso.
+
+## Configurações
+
+| Ajuste | Efeito |
+| --- | --- |
+| **Notificações** | Mostra um aviso no painel sempre que novas consultas forem bloqueadas |
+| **Logs detalhados** | Atividade mostra todas as consultas; desligado, mostra só os bloqueios |
+| **Modo Turbo** | Guarda as respostas DNS por 60 segundos em memória (menos idas ao upstream) |
+| **Exportar relatório** | Baixa todo o histórico em CSV (separador `;`, abre direto no Excel) |
+
+As configurações de porta, upstream e retenção ficam em `config.json`:
+
+```json
+{
+  "dns_port": 53,
+  "web_port": 8080,
+  "upstreams": ["1.1.1.1", "8.8.8.8"],
+  "dedupe_seconds": 45,
+  "retention_days": 30,
+  "turbo_ttl": 60,
+  "open_browser": true
+}
+```
 
 ## Estrutura do projeto
 
 ```
 .
-├── src/
-│   ├── pages/Index.tsx        # Console principal (dashboard, usuários, domínios)
-│   ├── components/ui/         # Componentes shadcn/ui
-│   ├── hooks/                 # Hooks (toast, mobile)
-│   ├── electron/              # Processo principal e preload do Electron
-│   ├── App.tsx                # Providers e rotas
-│   └── main.tsx               # Ponto de entrada
-├── android/                   # Projeto Android (Capacitor)
-├── ios/                       # Projeto iOS (Capacitor)
-├── .github/workflows/         # Build automatizado do APK
-├── capacitor.config.ts
-├── vercel.json                # Rewrites de SPA para deploy na Vercel
-└── vite.config.ts
+├── app.py                    # inicialização, console, modo demo
+├── dns_server.py             # servidor DNS (UDP + TCP), bloqueio e cache
+├── db.py                     # SQLite: usuários, aparelhos, domínios, consultas
+├── web_server.py             # API JSON e entrega do painel
+├── static/
+│   ├── index.html            # painel
+│   ├── styles.css            # tema escuro
+│   └── app.js                # gráficos, listas e ações
+├── config.json               # portas, upstreams, retenção
+├── selftest.py               # teste automático (não precisa de admin)
+└── iniciar-dns-control.bat   # atalho com elevação para administrador
 ```
 
-## Como rodar
+## Dados e privacidade
 
-**Pré-requisitos:** Node.js 22+ e npm (ou pnpm).
+- Tudo fica em `dns-control.db` (SQLite), na mesma pasta do projeto. Nenhum dado sai do PC.
+- O histórico é limpo automaticamente após **30 dias** (`retention_days`).
+- Consultas repetidas do mesmo aparelho ao mesmo domínio são agrupadas por **45 segundos** (`dedupe_seconds`) para o log ficar legível.
+- As únicas conexões externas são as consultas DNS repassadas aos upstreams (Cloudflare/Google).
 
-```bash
-# clonar
-git clone https://github.com/YuriPHB/dns-control-pro.git
-cd dns-control-pro
+> O painel **não tem senha** e escuta a rede local. Use em uma rede doméstica confiável; se precisar de login, é o próximo passo do roadmap.
 
-# instalar dependências
-npm install --legacy-peer-deps
+## Teste automático
 
-# ambiente de desenvolvimento (http://localhost:5173)
-npm run dev
+```bat
+python selftest.py
 ```
 
-### Scripts disponíveis
+Sobe DNS e painel em portas alternativas (5353/8099), envia consultas falsas e valida bloqueio, subdomínios, liberação, API, banco, CSV e entrega do painel — **22 verificações, sem precisar de administrador**.
 
-| Comando | Descrição |
-| --- | --- |
-| `npm run dev` | Inicia o servidor de desenvolvimento |
-| `npm run build` | Gera o build de produção em `dist/` |
-| `npm run preview` | Pré-visualiza o build de produção |
-| `npm run lint` | Executa o ESLint |
-| `npm run electron` | Abre o app no Electron (requer build) |
-| `npm run electron:build` | Build + empacotamento do desktop |
-| `npm run win` | Gera o instalador para Windows |
+## Solução de problemas
 
-## Desktop (Electron)
+| Sintoma | Causa provável | O que fazer |
+| --- | --- | --- |
+| “Nao foi possivel abrir o DNS na porta 53” | Falta administrador ou porta ocupada | Use o `.bat` (eleva sozinho) ou `--dns-port 5353` |
+| Painel abre no PC, mas não no celular | Firewall do Windows | Rode os comandos de `netsh` acima |
+| Consultas não aparecem | Aparelho ainda usa outro DNS | Confira o DNS no roteador/aparelho e renove o Wi‑Fi |
+| Site bloqueado continua abrindo | Cache de DNS no aparelho/navegador | Reinicie o Wi‑Fi, feche o navegador, `ipconfig /flushdns` |
+| Navegação lenta | Upstream indisponível | Troque `upstreams` em `config.json` |
+| “Python nao encontrado” | Python fora do PATH | Reinstale marcando “Add Python to PATH” |
 
-O processo principal do Electron está em `src/electron/main.js`, com janela de 1200×800, `contextIsolation` habilitado e integração desabilitada por padrão.
+## Relação com o NetWatch
 
-```bash
-npm run build
-npm run electron        # abre o app
-npm run electron:build  # empacota o instalador
-```
-
-## Android e iOS (Capacitor)
-
-O projeto já está configurado com o app id `com.example.dnscontrolpro` e o diretório web `dist`. O workflow `.github/workflows/android-apk.yml` gera um **APK de debug** a cada push na `main` (ou manualmente), publicado como artefato `dns-control-pro-apk` por 14 dias.
-
-```bash
-# build local do APK
-npm run build
-npx cap sync android
-cd android && ./gradlew assembleDebug
-```
-
-> Para iOS é necessário macOS com Xcode: `npx cap sync ios && npx cap open ios`.
-
-## Deploy web (Vercel)
-
-O arquivo `vercel.json` redireciona todas as rotas para `index.html`, permitindo o funcionamento do React Router em produção. Basta importar o repositório na Vercel e publicar.
-
-## Modelo de dados
-
-```ts
-interface DNSUser {
-  id: string;
-  name: string;
-  email: string;
-  link: string;            // dns://nome-identificador
-  isActive: boolean;
-  domainsBlocked: string[];
-  lastSeen: string;
-  traffic: number;         // requisições
-  devices: number;
-}
-
-interface DomainEntry {
-  id: string;
-  domain: string;
-  category: string;        // Social, Gaming, Ads, Analytics...
-  isBlocked: boolean;
-  requests: number;
-}
-
-interface TrafficPoint {
-  time: string;
-  value: number;
-  blocked: number;
-}
-```
+O [NetWatch](https://github.com/YuriPHB/netwatch-dns) **monitora** o que a rede acessa. O DNS Control Pro vai além: além de monitorar, **bloqueia** domínios, organiza a lista por categoria e agrupa o tráfego por usuário/aparelho. Os dois usam a mesma base técnica (Python puro, SQLite e painel local), então só um pode ocupar a porta 53 por vez.
 
 ## Roadmap
 
-- [ ] Backend/API para persistir usuários, domínios e logs
-- [ ] Banco de dados (SQLite/PostgreSQL) e histórico de consultas
-- [ ] Integração real com servidor DNS (resolução e bloqueio)
-- [ ] Autenticação e controle de acesso ao console
-- [ ] Exportação real de relatórios (CSV/PDF)
-- [ ] Testes automatizados e pipeline de CI para o desktop
-
-## Contribuindo
-
-1. Faça um fork do projeto.
-2. Crie uma branch: `git checkout -b feat/minha-feature`.
-3. Commit suas alterações: `git commit -m \"feat: minha feature\"`.
-4. Abra um Pull Request descrevendo a mudança.
+- [ ] Login com senha no painel
+- [ ] Bloqueio por categoria inteira e por horário (ex.: jogos só à noite)
+- [ ] Agendamento de perfis (pausar internet de um aparelho)
+- [ ] Gráfico de top domínios por usuário
+- [ ] Instalador `.exe` (sem exigir Python instalado)
 
 ## Licença
 
-Nenhuma licença definida até o momento. Entre em contato com o autor antes de reutilizar o código.
+Projeto pessoal, sem licença definida. Fale com o autor antes de reutilizar o código.
 
 ---
 
-Desenvolvido por [Yuri Gomes Junior](https://github.com/YuriPHB).
+Feito por [Yuri Gomes Junior](https://github.com/YuriPHB).

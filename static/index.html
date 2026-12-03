@@ -1,0 +1,243 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>DNS Control Pro</title>
+<link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+<div class="app">
+  <aside class="sidebar">
+    <div class="brand">
+      <div class="brand-icon">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+      </div>
+      <div>
+        <h1>DNS Control</h1>
+        <p>Pro Console</p>
+      </div>
+    </div>
+    <nav class="nav">
+      <button class="nav-item active" data-target="dashboard">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/></svg>
+        Dashboard
+      </button>
+      <button class="nav-item" data-target="usuarios">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/></svg>
+        Usuários
+      </button>
+      <button class="nav-item" data-target="dominios">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><line x1="2" y1="12" x2="22" y2="12"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg>
+        Domínios
+      </button>
+      <button class="nav-item" data-target="atividade">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg>
+        Monitoramento
+      </button>
+      <button class="nav-item" data-target="configuracoes">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.6 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.6a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9v0a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+        Configurações
+      </button>
+    </nav>
+    <div class="sidebar-foot">
+      <span class="dot" id="foot-dot"></span>
+      <span id="foot-label">Conectando...</span>
+    </div>
+  </aside>
+
+  <main class="main">
+    <header class="topbar">
+      <div class="topbar-title">
+        <h2 id="page-title">Painel de Controle</h2>
+        <p id="page-sub">Visão geral da rede em tempo real</p>
+      </div>
+      <div class="topbar-actions">
+        <label class="search">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+          <input id="search-users" type="search" placeholder="Buscar usuários..." />
+        </label>
+        <span class="live"><span class="dot"></span> Live</span>
+        <button class="icon-btn" id="btn-refresh" title="Atualizar agora">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg>
+        </button>
+      </div>
+    </header>
+
+    <div class="content">
+      <section id="dashboard" class="section">
+        <div class="kpis">
+          <article class="kpi">
+            <div class="kpi-head"><span>Usuários Ativos</span><span class="kpi-icon cyan"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/></svg></span></div>
+            <strong id="kpi-users">–</strong>
+            <small id="kpi-users-sub">—</small>
+          </article>
+          <article class="kpi">
+            <div class="kpi-head"><span>Tráfego Hoje</span><span class="kpi-icon blue"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg></span></div>
+            <strong id="kpi-traffic">–</strong>
+            <small id="kpi-traffic-sub">—</small>
+          </article>
+          <article class="kpi">
+            <div class="kpi-head"><span>Domínios Bloqueados</span><span class="kpi-icon violet"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><line x1="4.93" y1="4.93" x2="19.07" y2="19.07"/></svg></span></div>
+            <strong id="kpi-blocked">–</strong>
+            <small id="kpi-blocked-sub">—</small>
+          </article>
+          <article class="kpi">
+            <div class="kpi-head"><span>Status</span><span class="kpi-icon green"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg></span></div>
+            <strong id="kpi-status">–</strong>
+            <small id="kpi-status-sub">—</small>
+          </article>
+        </div>
+
+        <div class="grid-2">
+          <article class="card">
+            <header class="card-head">
+              <div><h3>Tráfego em Tempo Real</h3><p>Últimas 24 horas</p></div>
+              <span class="badge cyan">Live</span>
+            </header>
+            <div id="chart-traffic" class="chart"></div>
+          </article>
+          <article class="card">
+            <header class="card-head">
+              <div><h3>Por Categoria</h3><p>Distribuição de consultas hoje</p></div>
+            </header>
+            <div id="chart-categories" class="chart"></div>
+          </article>
+        </div>
+      </section>
+
+      <section id="usuarios" class="section">
+        <article class="card">
+          <header class="card-head">
+            <div><h3>Usuários</h3><p id="users-sub">—</p></div>
+            <button class="btn primary" data-open="modal-user">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+              Adicionar Usuário
+            </button>
+          </header>
+          <div id="users-list" class="list"></div>
+        </article>
+      </section>
+
+      <section id="dominios" class="section">
+        <article class="card">
+          <header class="card-head">
+            <div><h3>Filtros de Domínios</h3><p>Bloqueie um domínio e todos os subdomínios dele</p></div>
+            <button class="btn primary" data-open="modal-domain">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+              Adicionar Domínio
+            </button>
+          </header>
+          <div id="domains-list" class="list"></div>
+        </article>
+      </section>
+
+      <section id="atividade" class="section">
+        <div class="grid-2">
+          <article class="card">
+            <header class="card-head">
+              <div><h3>Atividade Recente</h3><p>Últimas consultas recebidas</p></div>
+              <span class="badge" id="activity-note">tempo real</span>
+            </header>
+            <div id="activity-list" class="list compact"></div>
+          </article>
+          <article class="card">
+            <header class="card-head">
+              <div><h3>Aparelhos na Rede</h3><p>IPs que consultaram este DNS</p></div>
+            </header>
+            <div id="devices-list" class="list compact"></div>
+          </article>
+        </div>
+      </section>
+
+      <section id="configuracoes" class="section">
+        <div class="grid-2">
+          <article class="card">
+            <header class="card-head"><div><h3>Configurações Rápidas</h3><p>Ajustes aplicados na hora</p></div></header>
+            <div class="settings">
+              <label class="setting">
+                <div><strong>Notificações</strong><small>Avisa quando um bloqueio acontece</small></div>
+                <span class="switch"><input type="checkbox" data-setting="notifications"><span></span></span>
+              </label>
+              <label class="setting">
+                <div><strong>Logs detalhados</strong><small>Mostra também as consultas permitidas</small></div>
+                <span class="switch"><input type="checkbox" data-setting="detailed_logs"><span></span></span>
+              </label>
+              <label class="setting">
+                <div><strong>Modo Turbo</strong><small>Cache de respostas DNS por 60 segundos</small></div>
+                <span class="switch"><input type="checkbox" data-setting="turbo"><span></span></span>
+              </label>
+            </div>
+          </article>
+          <article class="card">
+            <header class="card-head"><div><h3>Relatórios</h3><p>Histórico completo de consultas</p></div></header>
+            <div class="settings">
+              <div class="setting">
+                <div><strong>Exportar relatório</strong><small>Abre direto no Excel (separador ;)</small></div>
+                <a class="btn" href="/api/export.csv">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+                  Baixar CSV
+                </a>
+              </div>
+              <div class="setting">
+                <div><strong>Servidor DNS</strong><small id="status-detail">—</small></div>
+                <span class="badge ok" id="status-badge">Online</span>
+              </div>
+            </div>
+          </article>
+        </div>
+      </section>
+
+      <footer class="foot">DNS Control Pro · dados gravados localmente em SQLite</footer>
+    </div>
+  </main>
+</div>
+
+<div class="overlay hidden" id="modal-user">
+  <div class="modal">
+    <header class="modal-head"><h3>Adicionar Usuário</h3><button class="icon-btn" data-close title="Fechar">&times;</button></header>
+    <form id="form-user">
+      <label class="field">Nome
+        <input name="name" maxlength="80" placeholder="Ex.: Celular da sala" required />
+      </label>
+      <label class="field">E-mail (opcional)
+        <input name="email" type="email" maxlength="120" placeholder="pessoa@casa.local" />
+      </label>
+      <footer class="modal-foot">
+        <button type="button" class="btn" data-close>Cancelar</button>
+        <button type="submit" class="btn primary">Criar Usuário</button>
+      </footer>
+    </form>
+  </div>
+</div>
+
+<div class="overlay hidden" id="modal-domain">
+  <div class="modal">
+    <header class="modal-head"><h3>Adicionar Domínio</h3><button class="icon-btn" data-close title="Fechar">&times;</button></header>
+    <form id="form-domain">
+      <label class="field">Domínio
+        <input name="domain" maxlength="253" placeholder="exemplo.com" required />
+      </label>
+      <label class="field">Categoria
+        <select name="category" id="domain-category"></select>
+      </label>
+      <p class="hint">O domínio entra já bloqueado. Subdomínios também são bloqueados.</p>
+      <footer class="modal-foot">
+        <button type="button" class="btn" data-close>Cancelar</button>
+        <button type="submit" class="btn primary">Bloquear Domínio</button>
+      </footer>
+    </form>
+  </div>
+</div>
+
+<div class="overlay hidden" id="modal-detail">
+  <div class="modal wide">
+    <header class="modal-head"><h3>Detalhes do Usuário</h3><button class="icon-btn" data-close title="Fechar">&times;</button></header>
+    <div id="detail-body"></div>
+  </div>
+</div>
+
+<div id="toasts" class="toasts"></div>
+<script src="/app.js"></script>
+</body>
+</html>
