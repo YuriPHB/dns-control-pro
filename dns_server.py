@@ -7,6 +7,7 @@ import socket
 import struct
 import threading
 import time
+from concurrent.futures import ThreadPoolExecutor
 
 log = logging.getLogger("dnscontrol.dns")
 
@@ -107,6 +108,8 @@ class DNSServer:
         self._rules_lock = threading.Lock()
         self._cache: dict[tuple, tuple[float, bytes]] = {}
         self._cache_lock = threading.Lock()
+        self._workers = ThreadPoolExecutor(max_workers=16, thread_name_prefix='dns-req')
+        self._slots = threading.BoundedSemaphore(64)
 
     # ------------------------------------------------------------------ ciclo
 
@@ -145,6 +148,7 @@ class DNSServer:
                     pass
         if self._thread is not None:
             self._thread.join(timeout=2)
+        self._workers.shutdown(wait=True)
 
     # ------------------------------------------------------------------ regras
 
@@ -182,6 +186,23 @@ class DNSServer:
 
     # ------------------------------------------------------------------ interno
 
+    def _submit(self, func, *args) -> bool:
+        """Limita concorrencia e fila para evitar exaustao de threads/memoria."""
+        if not self._slots.acquire(blocking=False):
+            return False
+        def job():
+            try:
+                func(*args)
+            finally:
+                self._slots.release()
+        try:
+            self._workers.submit(job)
+            return True
+        except RuntimeError:
+            self._slots.release()
+            return False
+
+
     def _loop(self) -> None:
         assert self._sock is not None
         while self._running:
@@ -191,7 +212,7 @@ class DNSServer:
                 continue
             except OSError:
                 break
-            threading.Thread(target=self._handle, args=(data, addr), daemon=True).start()
+            self._submit(self._handle, data, addr)
 
     def _tcp_loop(self) -> None:
         assert self._tcp_sock is not None
@@ -202,7 +223,8 @@ class DNSServer:
                 continue
             except OSError:
                 break
-            threading.Thread(target=self._handle_tcp, args=(conn, addr[0]), daemon=True).start()
+            if not self._submit(self._handle_tcp, conn, addr[0]):
+                conn.close()
 
     @staticmethod
     def _recv_exact(conn: socket.socket, size: int):
