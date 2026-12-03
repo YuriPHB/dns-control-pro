@@ -11,6 +11,21 @@ from urllib.parse import unquote, urlparse
 
 STATIC_DIR = Path(__file__).resolve().parent / "static"
 
+CSV_FORMULA_PREFIXES = ("=", "+", "-", "@", "\\t", "\\r")
+SECURITY_HEADERS = {
+    "X-Content-Type-Options": "nosniff",
+    "X-Frame-Options": "DENY",
+    "Referrer-Policy": "no-referrer",
+    "Content-Security-Policy": "default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline'; connect-src 'self'; frame-ancestors 'none'",
+}
+
+
+def safe_csv_cell(value):
+    """Evita que planilhas interpretem dados do DNS como formulas."""
+    cell = "" if value is None else str(value)
+    return "'" + cell if cell.startswith(CSV_FORMULA_PREFIXES) else cell
+
+
 MIME = {
     ".html": "text/html; charset=utf-8",
     ".css": "text/css; charset=utf-8",
@@ -38,6 +53,8 @@ class Handler(BaseHTTPRequestHandler):
         self.send_header("Content-Type", ctype)
         self.send_header("Content-Length", str(len(body)))
         self.send_header("Cache-Control", "no-store")
+        for key, value in SECURITY_HEADERS.items():
+            self.send_header(key, value)
         for key, value in (extra or {}).items():
             self.send_header(key, value)
         self.end_headers()
@@ -96,14 +113,14 @@ class Handler(BaseHTTPRequestHandler):
         writer = csv.writer(buf, delimiter=";")
         writer.writerow(["data_hora", "ip", "dominio", "tipo", "bloqueado", "categoria"])
         for row in self.store.export_rows():
-            writer.writerow([
+            writer.writerow([safe_csv_cell(v) for v in [
                 datetime.fromtimestamp(row["ts"]).strftime("%d/%m/%Y %H:%M:%S"),
                 row["ip"],
                 row["domain"],
                 row["qtype"],
                 "sim" if row["blocked"] else "nao",
                 row["category"],
-            ])
+            ]])
         body = ("\ufeff" + buf.getvalue()).encode("utf-8")
         self._send(200, body, "text/csv; charset=utf-8",
                    {"Content-Disposition": 'attachment; filename="dns-control-pro.csv"'})
