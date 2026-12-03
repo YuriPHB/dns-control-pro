@@ -117,6 +117,11 @@ class Store:
                 )
             self._conn.commit()
 
+    def close(self) -> None:
+        """Fecha o SQLite para liberar o arquivo, especialmente no Windows."""
+        with self._lock:
+            self._conn.close()
+
     # ------------------------------------------------------------------ ajustes
 
     def settings(self) -> dict:
