@@ -22,6 +22,12 @@ class SecurityStore:
                     created REAL NOT NULL,
                     expires REAL NOT NULL
                 );
+                CREATE TABLE IF NOT EXISTS agent_credentials (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    token_hash TEXT NOT NULL UNIQUE,
+                    label TEXT NOT NULL,
+                    created REAL NOT NULL
+                );
                 CREATE TABLE IF NOT EXISTS security_audit (
                     id INTEGER PRIMARY KEY AUTOINCREMENT,
                     ts REAL NOT NULL,
@@ -101,3 +107,36 @@ class SecurityStore:
         with self.store._lock:
             self.store._conn.execute("DELETE FROM admin_sessions WHERE expires<=?",(time.time(),))
             self.store._conn.commit()
+
+    def issue_agent_token(self, label="computador"):
+        import secrets
+        token = secrets.token_urlsafe(32)
+        with self.store._lock:
+            self.store._conn.execute(
+                "INSERT INTO agent_credentials(token_hash,label,created) VALUES(?,?,?)",
+                (token_hash(token),str(label)[:80],time.time()))
+            self.store._conn.commit()
+        return token
+
+    def valid_agent_token(self, token):
+        if not token or len(token) > 256:
+            return False
+        with self.store._lock:
+            return self.store._conn.execute(
+                "SELECT 1 FROM agent_credentials WHERE token_hash=?",
+                (token_hash(token),)).fetchone() is not None
+
+    def revoke_agents(self):
+        with self.store._lock:
+            self.store._conn.execute("DELETE FROM agent_credentials")
+            self.store._conn.commit()
+
+    def blocked_events(self, after=0):
+        after = max(int(after),0)
+        with self.store._lock:
+            latest = self.store._conn.execute(
+                "SELECT COALESCE(MAX(id),0) FROM queries").fetchone()[0]
+            rows = self.store._conn.execute(
+                "SELECT id,ts,ip,domain FROM queries WHERE id>? AND blocked=1 "
+                "ORDER BY id ASC LIMIT 20", (after,)).fetchall()
+        return {"latest_id":latest,"events":[dict(row) for row in rows]}
