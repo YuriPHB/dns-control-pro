@@ -253,6 +253,27 @@ class Handler(BaseHTTPRequestHandler):
             self._refresh_rules()
             self.security.audit(self._ip(), "schedule_remove", str(domain_id))
             return self._json({"ok":True})
+        if parts == ["api", "diagnostics", "traceroute"]:
+            from diagnostics import traceroute_private_target
+            try:
+                result = traceroute_private_target(str(data.get("target") or ""),
+                                                   data.get("authorized") is True)
+            except ValueError as exc:
+                return self._error(str(exc))
+            self.security.audit(self._ip(), "diagnostic_trace", result["target"])
+            return self._json(result)
+        if parts == ["api", "diagnostics", "connections"]:
+            from diagnostics import local_connections
+            self.security.audit(self._ip(), "diagnostic_sockets")
+            return self._json(local_connections())
+        if parts == ["api", "diagnostics", "lookup"]:
+            from diagnostics import dns_lookup
+            try:
+                result = dns_lookup(str(data.get("domain") or ""))
+            except ValueError as exc:
+                return self._error(str(exc))
+            self.security.audit(self._ip(), "diagnostic_lookup", result["domain"])
+            return self._json(result)
         if parts == ["api", "diagnostics", "ping"]:
             from diagnostics import ping_private_target
             try:
