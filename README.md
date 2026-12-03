@@ -1,4 +1,76 @@
-# DNS Control Pro
+# DNS Control Ultimate (versao de desenvolvimento)
+
+> Integração do DNS Control Pro com funcionalidades de segurança e monitoramento do NetWatch DNS.
+> Esta ramificação esta em teste: nao e ainda uma versao de producao pronta para toda plataforma.
+
+## Comece aqui — Windows
+
+1. Instale Python 3.10+.
+2. Execute `iniciar-dns-control.bat` como administrador.
+3. Na primeira execucao, digite e confirme a senha do painel (minimo 12 caracteres, maiuscula, minuscula e numero).
+4. Abra `http://127.0.0.1:8080` e entre com a senha criada.
+5. Para trocar a senha, execute `configurar-senha.bat` ou `python app.py --set-password`.
+
+O servidor DNS fica disponivel na porta 53 para os clientes configurados para usá-lo. O **painel administrativo**, por seguranca, usa somente `127.0.0.1:8080` inicialmente. Para acesso em outro aparelho (inclusive Android), use VPN ou reverse proxy HTTPS configurado pelo administrador. Nao encaminhe a porta HTTP 8080 diretamente para a Internet.
+
+## Recursos ja integrados nesta ramificacao
+
+- DNS UDP/TCP, bloqueio por dominio e subdominio, cache e log SQLite do DNS Control Pro.
+- Painel responsivo, login com senha scrypt, sessoes, CSRF, logout e auditoria de acesso.
+- Exportacao CSV neutralizada para formulas e cabecalhos HTTP de seguranca.
+- Diagnostico ping de IP privado confirmado como autorizado, sem varredura automatica.
+- Agente opt-in para Windows/Linux: avisos de dominios bloqueados por credencial revogavel.
+- Backup SQLite consistente e arquivo de servico Linux systemd.
+- Testes de seguranca e regressao no GitHub Actions (Linux e Windows).
+
+## Agente de avisos nos computadores
+
+No computador servidor, com um terminal aberto:
+
+```bash
+python app.py --issue-agent-token
+```
+
+Informe a senha administrativa e guarde o token exibido. No computador com agente, configure a variavel de ambiente `DNS_AGENT_TOKEN` com esse token e execute:
+
+```bash
+python agent.py --server http://127.0.0.1:8080
+```
+
+Esse exemplo so funciona quando agente e servidor estao no **mesmo computador**. Para agente remoto, configure uma URL HTTPS valida e rode `python agent.py --server https://seu-servidor`. HTTP fora do localhost e recusado. O agente mostra uma janela quando detecta novos bloqueios (pode usar `--console` para nao abrir janelas). Revoque todas as credenciais com `python app.py --revoke-agents`.
+
+## Linux
+
+Prepare Python 3.10+, usuario de servico `dnscontrol`, diretorio `/opt/dns-control-ultimate` com codigo e diretorio de dados `/var/lib/dns-control-ultimate` gravavel por `dnscontrol`. Configure a senha uma vez com:
+
+```bash
+sudo -u dnscontrol python3 /opt/dns-control-ultimate/app.py --set-password --db /var/lib/dns-control-ultimate/dns-control.db
+```
+
+Depois instale `deploy/linux/dns-control-ultimate.service` como unidade systemd, confira caminhos, execute `sudo systemctl daemon-reload`, `sudo systemctl enable --now dns-control-ultimate`. A porta 53 exige capacidade de bind, configurada na unidade de exemplo.
+
+## Backup
+
+```bash
+python backup.py --db dns-control.db
+```
+
+Guarde os backups em local privado: incluem historico de rede, usuarios e hashes de credenciais.
+
+## Android
+
+O painel web tem navegacao responsiva, podendo ser aberto no navegador Android quando o servidor estiver acessivel por **HTTPS/VPN**. **Nao existe ainda APK Android ou servidor DNS nativo Android nesta ramificacao**; esses componentes necessitam empacotamento e testes dedicados.
+
+## Testes
+
+```bash
+python -m unittest discover -s tests -v
+python selftest.py
+```
+
+---
+
+# DNS Control Pro — documentacao da base original
 
 [![Python 3.10+](https://img.shields.io/badge/python-3.10%2B-3776ab.svg)](https://www.python.org/)
 [![Windows](https://img.shields.io/badge/Windows-pronto%20para%20usar-0078d4.svg)](#in%C3%ADcio-r%C3%A1pido)
@@ -167,7 +239,7 @@ As configurações de porta, upstream e retenção ficam em `config.json`:
 - Consultas repetidas do mesmo aparelho ao mesmo domínio são agrupadas por **45 segundos** (`dedupe_seconds`) para o log ficar legível.
 - As únicas conexões externas são as consultas DNS repassadas aos upstreams (Cloudflare/Google).
 
-> O painel **não tem senha** e escuta a rede local. Use em uma rede doméstica confiável; se precisar de login, é o próximo passo do roadmap.
+> Na ramificacao Ultimate, o painel exige senha e escuta localhost por padrao; o texto acima refere-se a versao Pro original.
 
 ## Teste automático
 
@@ -194,7 +266,7 @@ O [NetWatch](https://github.com/YuriPHB/netwatch-dns) **monitora** o que a rede 
 
 ## Roadmap
 
-- [ ] Login com senha no painel
+- [x] Login com senha no painel (na ramificacao Ultimate)
 - [ ] Bloqueio por categoria inteira e por horário (ex.: jogos só à noite)
 - [ ] Agendamento de perfis (pausar internet de um aparelho)
 - [ ] Gráfico de top domínios por usuário
