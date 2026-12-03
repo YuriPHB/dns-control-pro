@@ -291,10 +291,10 @@ function renderDevices(data) {
       '<div class="row">' +
         '<span class="avatar">' + icon("monitor") + "</span>" +
         '<div class="row-main">' +
-          '<div class="row-title mono">' + esc(device.ip) + "</div>" +
-          '<div class="row-sub">' + esc(owner ? owner.name : "sem usuário vinculado") + " · " + timeAgo(device.last_seen) + "</div>" +
+          '<div class="row-title mono">' + esc(device.name || device.ip) + "</div>" +
+          '<div class="row-sub">' + esc(device.ip) + " · " + esc(owner ? owner.name : "sem usuário vinculado") + " · " + timeAgo(device.last_seen) + "</div>" +
         "</div>" +
-        (owner ? '<span class="badge ok">' + esc(owner.name) + "</span>" : "") +
+        '<button class="btn" data-rename-device="' + esc(device.ip) + '">Renomear</button>' +
       "</div>"
     );
   }).join("");
@@ -591,4 +591,19 @@ document.getElementById("form-diagnostic")?.addEventListener("submit", async (ev
     output.textContent = (result.reachable ? "Acessivel: " : "Sem resposta: ") + result.target + "\n" +
       (result.output || result.message || "");
   } catch (error) { output.textContent = error.message; }
+});
+
+document.addEventListener("click", async (event) => {
+  const button = event.target.closest("[data-rename-device]");
+  if (!button) return;
+  const name = prompt("Novo nome do aparelho (ate 80 caracteres):");
+  if (name === null) return;
+  try {
+    await api("/api/devices/rename", {
+      method: "POST",
+      body: JSON.stringify({ ip: button.dataset.renameDevice, name: name.trim() })
+    });
+    await refresh();
+    toast("Aparelho renomeado");
+  } catch (error) { toast("Erro", error.message, true); }
 });
