@@ -29,6 +29,7 @@ class AgentTests(unittest.TestCase):
             self.assertEqual(events["events"][0]["domain"], "example.org")
             security.revoke_agents()
             self.assertFalse(security.valid_agent_token(token))
+            store.close()
 
 
 if __name__ == "__main__":
