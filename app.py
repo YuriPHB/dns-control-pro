@@ -9,6 +9,8 @@ Uso:
 from __future__ import annotations
 
 import argparse
+import getpass
+import os
 import json
 import random
 import socket
@@ -21,6 +23,8 @@ from pathlib import Path
 from db import Store
 from dns_server import DNSServer
 from web_server import make_server
+from security.store import SecurityStore
+from security.auth import password_problem
 
 BASE = Path(__file__).resolve().parent
 
@@ -133,6 +137,7 @@ def main() -> int:
     parser.add_argument("--demo", action="store_true", help="gera trafego de exemplo")
     parser.add_argument("--no-open", action="store_true", help="nao abrir o navegador")
     parser.add_argument("--no-dns", action="store_true", help="sobe apenas o painel")
+    parser.add_argument("--set-password", action="store_true", help="configura ou redefine a senha administrativa localmente")
     args = parser.parse_args()
 
     cfg = load_config(Path(args.config))
@@ -141,6 +146,25 @@ def main() -> int:
     db_path = Path(args.db) if args.db else BASE / ("dns-control-demo.db" if args.demo else "dns-control.db")
 
     store = Store(db_path)
+    security = SecurityStore(store)
+    if args.set_password or not security.is_configured():
+        if not sys.stdin.isatty():
+            print("[ERRO] Configure a senha em um terminal interativo: python app.py --set-password")
+            return 1
+        print("Defina uma senha administrativa para o painel (minimo 12 caracteres).")
+        password = getpass.getpass("Nova senha: ")
+        problem = password_problem(password)
+        if problem:
+            print("[ERRO]", problem)
+            return 1
+        confirmation = getpass.getpass("Repita a senha: ")
+        if password != confirmation:
+            print("[ERRO] Senhas diferentes.")
+            return 1
+        security.set_password(password)
+        print("[OK] Senha administrativa configurada.")
+        if args.set_password:
+            return 0
     if args.demo:
         seed_demo(store)
 
@@ -166,7 +190,7 @@ def main() -> int:
             print("    O painel vai abrir mesmo assim.")
 
     try:
-        httpd = make_server(store, dns, port=web_port)
+        httpd = make_server(store, dns, port=web_port, security=security)
     except OSError as exc:
         print("[!] Nao foi possivel abrir o painel na porta %d: %s" % (web_port, exc))
         return 1
