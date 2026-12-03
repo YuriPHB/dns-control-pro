@@ -1,9 +1,13 @@
 {
   "dns_port": 53,
   "web_port": 8080,
-  "upstreams": ["1.1.1.1", "8.8.8.8"],
+  "upstreams": [
+    "1.1.1.1",
+    "8.8.8.8"
+  ],
   "dedupe_seconds": 45,
   "retention_days": 30,
   "turbo_ttl": 60,
-  "open_browser": true
+  "open_browser": true,
+  "web_host": "127.0.0.1"
 }
