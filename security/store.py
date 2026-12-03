@@ -132,11 +132,12 @@ class SecurityStore:
             self.store._conn.commit()
 
     def blocked_events(self, after=0):
+        initial = int(after) < 0
         after = max(int(after),0)
         with self.store._lock:
             latest = self.store._conn.execute(
                 "SELECT COALESCE(MAX(id),0) FROM queries").fetchone()[0]
-            rows = self.store._conn.execute(
+            rows = [] if initial else self.store._conn.execute(
                 "SELECT id,ts,ip,domain FROM queries WHERE id>? AND blocked=1 "
                 "ORDER BY id ASC LIMIT 20", (after,)).fetchall()
         return {"latest_id":latest,"events":[dict(row) for row in rows]}
