@@ -82,3 +82,22 @@ def dns_lookup(domain: str) -> dict:
         return {"domain":domain.lower(),"ips":ips}
     except socket.gaierror as exc:
         return {"domain":domain.lower(),"ips":[],"error":str(exc)}
+
+
+def local_neighbors() -> dict:
+    """Descobre vizinhos apenas pela tabela ARP/neighbor do próprio sistema.
+
+    Não executa varredura nem envia pacotes para outros dispositivos.
+    """
+    windows = platform.system().lower() == "windows"
+    command = ["arp", "-a"] if windows else ["ip", "neigh", "show"]
+    try:
+        result = subprocess.run(command, capture_output=True, text=True,
+                                timeout=5, shell=False)
+        return {"source":"arp" if windows else "ip-neigh",
+                "output":(result.stdout or result.stderr)[-4000:],
+                "exit_code":result.returncode,
+                "active_scan":False}
+    except (OSError, subprocess.TimeoutExpired) as exc:
+        return {"source":"arp" if windows else "ip-neigh",
+                "output":str(exc)[:300], "exit_code":-1, "active_scan":False}
