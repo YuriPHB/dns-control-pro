@@ -106,6 +106,8 @@ class Store:
         self._conn.execute("PRAGMA synchronous=NORMAL")
         with self._lock:
             self._conn.executescript(SCHEMA)
+            if "name" not in {r["name"] for r in self._conn.execute("PRAGMA table_info(devices)")}:
+                self._conn.execute("ALTER TABLE devices ADD COLUMN name TEXT NOT NULL DEFAULT ''")
             empty = self._conn.execute("SELECT COUNT(*) FROM domains").fetchone()[0] == 0
             if empty:
                 now = time.time()
@@ -208,9 +210,23 @@ class Store:
 
     def list_devices(self) -> list[dict]:
         rows = self._conn.execute(
-            "SELECT ip, host, user_id, last_seen FROM devices ORDER BY last_seen DESC LIMIT 100"
+            "SELECT ip, host, name, user_id, last_seen FROM devices ORDER BY last_seen DESC LIMIT 100"
         ).fetchall()
         return [dict(r) for r in rows]
+
+    def rename_device(self, ip: str, name: str) -> bool:
+        import ipaddress
+        try:
+            ip = str(ipaddress.ip_address(ip))
+        except ValueError:
+            return False
+        name = str(name).strip()
+        if len(name) > 80:
+            return False
+        with self._lock:
+            cur = self._conn.execute("UPDATE devices SET name=? WHERE ip=?", (name, ip))
+            self._conn.commit()
+        return bool(cur.rowcount)
 
     def user_devices(self, user_id: int) -> list[dict]:
         rows = self._conn.execute(
