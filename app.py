@@ -31,6 +31,7 @@ DEFAULT_CONFIG = {
     "dns_port": 53,
     "web_port": 8080,
     "web_host": "127.0.0.1",
+    "external_https": False,
     "upstreams": ["1.1.1.1", "8.8.8.8"],
     "allowed_networks": ["127.0.0.0/8", "10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16", "100.64.0.0/10"],
     "dedupe_seconds": 45,
@@ -207,7 +208,8 @@ def main() -> int:
             print("    O painel vai abrir mesmo assim.")
 
     try:
-        httpd = make_server(store, dns, host=web_host, port=web_port, security=security)
+        httpd = make_server(store, dns, host=web_host, port=web_port, security=security,
+                            https_enabled=bool(cfg.get("external_https", False)))
     except OSError as exc:
         print("[!] Nao foi possivel abrir o painel na porta %d: %s" % (web_port, exc))
         return 1
