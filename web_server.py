@@ -10,9 +10,10 @@ from http.cookies import SimpleCookie
 from datetime import datetime
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
+import sys
 from urllib.parse import unquote, urlparse
 
-STATIC_DIR = Path(__file__).resolve().parent / "static"
+STATIC_DIR = Path(getattr(sys, "_MEIPASS", Path(__file__).resolve().parent)) / "static"
 
 CSV_FORMULA_PREFIXES = ("=", "+", "-", "@", "\t", "\r")
 SECURITY_HEADERS = {
