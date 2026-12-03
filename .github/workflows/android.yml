@@ -30,8 +30,8 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.9'
-      - name: Compilar APK de desenvolvimento
-        run: gradle -p android assembleDebug --no-daemon
+      - name: Compilar e testar APK de desenvolvimento
+        run: gradle -p android testDebugUnitTest assembleDebug --no-daemon
       - uses: actions/upload-artifact@v4
         with:
           name: DNS-Control-Ultimate-Android-Debug
