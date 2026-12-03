@@ -134,6 +134,14 @@
       </section>
 
       <section id="atividade" class="section">
+        <article class="card" style="margin-bottom:16px">
+          <header class="card-head"><div><h3>Diagnóstico autorizado da rede</h3><p>Teste um IP privado que você possui ou tem autorização para administrar.</p></div></header>
+          <form id="form-diagnostic" style="display:flex;gap:12px;flex-wrap:wrap;align-items:center">
+            <label class="field" style="margin:0">IP privado<input id="diag-ip" type="text" placeholder="192.168.1.1" required></label>
+            <label class="small"><input type="checkbox" id="diag-authorized" required> Confirmo autorização</label>
+            <button class="btn primary" type="submit">Testar ping</button>
+          </form><pre id="diag-result" style="white-space:pre-wrap;color:#94a3b8;margin-top:12px"></pre>
+        </article>
         <div class="grid-2">
           <article class="card">
             <header class="card-head">
