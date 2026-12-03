@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import argparse
 import getpass
+import os
 import json
 import random
 import socket
@@ -26,6 +27,13 @@ from security.store import SecurityStore
 from security.auth import password_problem
 
 BASE = Path(__file__).resolve().parent
+FROZEN = bool(getattr(sys, "frozen", False))
+if FROZEN:
+    # No Windows o pacote PyInstaller deve guardar dados fora de _internal.
+    DATA_DIR = (Path(os.environ.get("LOCALAPPDATA") or Path.home()) /
+                "DNSControlUltimate")
+else:
+    DATA_DIR = BASE
 
 DEFAULT_CONFIG = {
     "dns_port": 53,
@@ -116,7 +124,7 @@ def prune_loop(store: Store, days: int, stop: threading.Event) -> None:
 def print_banner(ip: str, web_port: int, dns_port: int, dns_ok: bool, db_path: Path) -> None:
     line = "  " + "=" * 58
     print()
-    print("  DNS Control Pro")
+    print("  DNS Control Ultimate")
     print(line)
     print("  Painel:     http://%s:%d" % (ip, web_port))
     if dns_ok:
@@ -136,7 +144,7 @@ def main() -> int:
     parser.add_argument("--web-port", type=int, default=None, help="porta do painel (padrao: 8080)")
     parser.add_argument("--web-host", default=None, help="IP de escuta do painel (padrao: localhost)")
     parser.add_argument("--db", default=None, help="arquivo do banco SQLite")
-    parser.add_argument("--config", default=str(BASE / "config.json"))
+    parser.add_argument("--config", default=str(DATA_DIR / "config.json"))
     parser.add_argument("--demo", action="store_true", help="gera trafego de exemplo")
     parser.add_argument("--no-open", action="store_true", help="nao abrir o navegador")
     parser.add_argument("--no-dns", action="store_true", help="sobe apenas o painel")
@@ -145,11 +153,16 @@ def main() -> int:
     parser.add_argument("--set-password", action="store_true", help="configura ou redefine a senha administrativa localmente")
     args = parser.parse_args()
 
-    cfg = load_config(Path(args.config))
+    if FROZEN:
+        DATA_DIR.mkdir(parents=True, exist_ok=True)
+    config_path = Path(args.config)
+    if FROZEN and not config_path.exists() and not (DATA_DIR / "config.json").exists():
+        config_path = BASE / "config.json"
+    cfg = load_config(config_path)
     dns_port = args.dns_port or int(cfg["dns_port"])
     web_port = args.web_port or int(cfg["web_port"])
     web_host = args.web_host or str(cfg.get("web_host", "127.0.0.1"))
-    db_path = Path(args.db) if args.db else BASE / ("dns-control-demo.db" if args.demo else "dns-control.db")
+    db_path = Path(args.db) if args.db else DATA_DIR / ("dns-control-demo.db" if args.demo else "dns-control.db")
 
     store = Store(db_path)
     security = SecurityStore(store)
