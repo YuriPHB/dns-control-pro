@@ -102,6 +102,7 @@ class DNSServer:
         self._seen: dict[tuple, float] = {}
         self._seen_lock = threading.Lock()
         self._rules: dict[str, tuple[bool, str]] = {}
+        self._schedules: dict = {}
         self._rules_at = 0.0
         self._rules_lock = threading.Lock()
         self._cache: dict[tuple, tuple[float, bytes]] = {}
@@ -156,6 +157,7 @@ class DNSServer:
                 return
             try:
                 self._rules = self.store.blocklist()
+                self._schedules = self.store.schedule_rules()
                 self._rules_at = time.time()
             except Exception:
                 log.exception("falha ao carregar a lista de dominios")
@@ -166,7 +168,9 @@ class DNSServer:
         for i in range(len(labels)):
             hit = self._rules.get(".".join(labels[i:]))
             if hit:
-                return hit
+                from policy import domain_is_blocked
+                blocked, category = hit
+                return domain_is_blocked(".".join(labels[i:]), blocked, self._schedules), category
         return False, UNKNOWN_CATEGORY
 
     def set_turbo(self, enabled: bool) -> None:
