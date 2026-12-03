@@ -12,6 +12,7 @@ const NAV = {
 };
 
 const state = { data: null, search: "", lastBlocked: null, detailUser: null };
+let csrfToken = null;
 
 /* ------------------------------------------------------------------ util */
 
@@ -56,10 +57,18 @@ function toast(title, message, isError) {
 }
 
 async function api(path, options) {
+  const method = (options && options.method) || "GET";
+  if (method !== "GET" && !csrfToken) {
+    const sessionResponse = await fetch("/api/session");
+    if (!sessionResponse.ok) { window.location.assign("/login"); throw new Error("Sessao expirada"); }
+    csrfToken = (await sessionResponse.json()).csrf;
+  }
   const res = await fetch(path, {
-    headers: { "Content-Type": "application/json" },
-    ...(options || {})
+    ...(options || {}),
+    credentials: "same-origin",
+    headers: { "Content-Type": "application/json", ...(method !== "GET" ? { "X-CSRF-Token": csrfToken } : {}) }
   });
+  if (res.status === 401) { window.location.assign("/login"); throw new Error("Sessao expirada"); }
   let payload = {};
   try { payload = await res.json(); } catch (err) { payload = {}; }
   if (!res.ok) throw new Error(payload.error || "Falha na operação");
@@ -561,3 +570,8 @@ $("#domain-category").innerHTML = CATEGORIES.map((category) => '<option value="'
 
 refresh(true);
 setInterval(() => { if (!document.hidden) refresh(false); }, 3000);
+
+document.getElementById("btn-logout")?.addEventListener("click", async () => {
+  await api("/api/logout", { method: "POST", body: "{}" });
+  window.location.assign("/login");
+});
