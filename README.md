@@ -8,7 +8,7 @@
 
 **Situação:** versão integrada em desenvolvimento; recursos novos devem ser aprovados por testes e revisão antes de publicação estável.
 
-> A versão clássica continua preservada. Este README apresenta a evolução Ultimate sem declarar um APK Android ou produto homologado já existente.
+> A versão clássica continua preservada na ramificação principal. O APK Android disponível é experimental; o produto ainda não foi homologado em equipamentos reais.
 
 **Navegação:** [Guia de contribuição](CONTRIBUTING.md) · [Segurança](SECURITY.md) · [Histórico](CHANGELOG.md) · [Ecossistema](docs/ECOSSISTEMA.md) · [Servidor Linux](deploy/linux/README.md)
 
@@ -36,8 +36,8 @@ Extraia a pasta inteira e execute `DNS-Control-Ultimate.exe`. No Windows,
 a porta DNS 53 solicita privilegios de administrador. O ZIP inclui tambem
 o executavel do agente de avisos, que usa `DNS_AGENT_TOKEN`.
 
-Esses executaveis sao compilações de desenvolvimento, nao um instalador
-assinando/validado em hardware real. Se o antivirus alertar, verifique
+O executavel empacotado grava dados em `%LOCALAPPDATA%/DNSControlUltimate`, separados dos arquivos internos. Esses executaveis sao compilações de desenvolvimento, nao um instalador
+assinado/validado em hardware real. Se o antivirus alertar, verifique
 a origem no proprio GitHub; nao desative o antivirus por conta disso.
 
 ## Redes autorizadas e HTTPS
@@ -53,15 +53,16 @@ para login; isso marca o cookie de sessao como Secure. Caso use HTTP
 localhost para desenvolvimento, deixe essa configuracao falsa.
 Nao confie apenas em HTTPS sem autenticar acesso e restringir rede.
 
-## Recursos ja integrados nesta ramificacao
+## Recursos já integrados nesta ramificação
 
 - DNS UDP/TCP, bloqueio por dominio e subdominio, cache e log SQLite do DNS Control Pro.
 - Painel responsivo, login com senha scrypt, sessoes, CSRF, logout e auditoria de acesso.
 - Exportacao CSV neutralizada para formulas e cabecalhos HTTP de seguranca.
-- Diagnostico ping de IP privado confirmado como autorizado, sem varredura automatica.
+- Diagnosticos sob demanda: ping e traceroute de IP privado autorizado, consulta DNS, conexoes locais e vizinhos conhecidos pela tabela ARP (sem varredura ativa).
 - Agente opt-in para Windows/Linux: avisos de dominios bloqueados por credencial revogavel.
 - Nomeacao de aparelhos e auditoria/trilha de acesso no painel.
-- Web app com manifesto para atalho no Android, sem APK nativo.
+- Web app responsivo e APK Android experimental (cliente HTTPS e servidor DNS LAN UDP na porta 5300, sem root).
+- Bloqueio por horários e dias da semana no fuso local do servidor.
 - Backup SQLite consistente, servico Linux systemd e Docker Compose com volume persistente.
 - Testes de seguranca e regressao no GitHub Actions (Linux e Windows).
 
@@ -101,7 +102,7 @@ Guarde os backups em local privado: incluem historico de rede, usuarios e hashes
 
 ## Android
 
-O painel web tem navegacao responsiva, podendo ser aberto no navegador Android quando o servidor estiver acessivel por **HTTPS/VPN**. **Nao existe ainda APK Android ou servidor DNS nativo Android nesta ramificacao**; esses componentes necessitam empacotamento e testes dedicados.
+O painel web é responsivo e um APK Android **de desenvolvimento** pode ser baixado nos artefatos do workflow **Android APK (cliente do painel)**. Esse app inclui cliente HTTPS e serviço DNS local UDP **porta 5300**, com lista de bloqueio independente. A porta convencional **53** só poderá ser atendida por meio de redirecionamento de rede ou privilégios adequados. O APK não foi testado em aparelho físico e **não sincroniza ainda as regras com o servidor central**. Consulte [instruções e limitações Android](android/README.md).
 
 ## Testes
 
@@ -112,7 +113,9 @@ python selftest.py
 
 ---
 
-# DNS Control Pro — documentacao da base original
+# DNS Control Pro — documentação histórica da base original
+
+> **Atenção:** o conteúdo abaixo descreve o projeto antigo, antes do login obrigatório, do servidor DNS restrito e do APK Android. Para instalar a edição Ultimate, use as instruções acima.
 
 [![Python 3.10+](https://img.shields.io/badge/python-3.10%2B-3776ab.svg)](https://www.python.org/)
 [![Windows](https://img.shields.io/badge/Windows-pronto%20para%20usar-0078d4.svg)](#in%C3%ADcio-r%C3%A1pido)
