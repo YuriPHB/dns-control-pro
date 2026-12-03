@@ -232,6 +232,7 @@ def main() -> int:
         stop.set()
         httpd.shutdown()
         dns.stop()
+        store.close()
     return 0
 
 
