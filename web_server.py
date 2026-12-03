@@ -243,6 +243,12 @@ class Handler(BaseHTTPRequestHandler):
             self.security.logout(self._cookie_token())
             self.security.audit(self._ip(), "logout")
             return self._json({"ok": True}, extra={"Set-Cookie": f"{self.cookie_name}=; Path=/; HttpOnly; SameSite=Strict; Max-Age=0"})
+        if parts == ["api", "devices", "rename"]:
+            ip, name = str(data.get("ip") or ""), str(data.get("name") or "")
+            if not self.store.rename_device(ip, name):
+                return self._error("Aparelho nao encontrado ou dados invalidos", 400)
+            self.security.audit(self._ip(), "device_rename", ip)
+            return self._json({"ok": True})
         if parts == ["api", "password"]:
             from security.auth import password_problem
             current, new = str(data.get("current") or ""), str(data.get("new") or "")
