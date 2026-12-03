@@ -32,6 +32,7 @@ DEFAULT_CONFIG = {
     "web_port": 8080,
     "web_host": "127.0.0.1",
     "upstreams": ["1.1.1.1", "8.8.8.8"],
+    "allowed_networks": ["127.0.0.0/8", "10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16", "100.64.0.0/10"],
     "dedupe_seconds": 45,
     "retention_days": 30,
     "turbo_ttl": 60,
@@ -189,6 +190,7 @@ def main() -> int:
         upstreams=tuple(cfg.get("upstreams") or DEFAULT_CONFIG["upstreams"]),
         dedupe_seconds=int(cfg.get("dedupe_seconds", 45)),
         turbo_ttl=int(cfg.get("turbo_ttl", 60)),
+        allowed_networks=tuple(cfg.get("allowed_networks") or DEFAULT_CONFIG["allowed_networks"]),
     )
     if not store.settings().get("turbo", True):
         dns.set_turbo(False)
