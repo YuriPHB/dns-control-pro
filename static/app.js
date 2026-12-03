@@ -575,3 +575,20 @@ document.getElementById("btn-logout")?.addEventListener("click", async () => {
   await api("/api/logout", { method: "POST", body: "{}" });
   window.location.assign("/login");
 });
+
+document.getElementById("form-diagnostic")?.addEventListener("submit", async (event) => {
+  event.preventDefault();
+  const output = document.getElementById("diag-result");
+  output.textContent = "Testando...";
+  try {
+    const result = await api("/api/diagnostics/ping", {
+      method: "POST",
+      body: JSON.stringify({
+        target: document.getElementById("diag-ip").value.trim(),
+        authorized: document.getElementById("diag-authorized").checked
+      })
+    });
+    output.textContent = (result.reachable ? "Acessivel: " : "Sem resposta: ") + result.target + "\n" +
+      (result.output || result.message || "");
+  } catch (error) { output.textContent = error.message; }
+});
