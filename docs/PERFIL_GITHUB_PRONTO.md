@@ -2,6 +2,11 @@
 
 Desenvolvedor independente trabalhando em ferramentas de **redes, DNS, monitoramento e segurança** com foco em aplicações leves, interfaces acessíveis e administração local.
 
+## Onde me encontrar
+
+- 💼 [LinkedIn — Yuri Gomes Junior](https://www.linkedin.com/in/yurigomesjunior/)
+- 💻 [GitHub — YuriPHB](https://github.com/YuriPHB)
+
 ## Projetos em destaque
 
 ### 🛡️ [DNS Control Ultimate](https://github.com/YuriPHB/dns-control-pro)
