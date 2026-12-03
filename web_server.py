@@ -263,6 +263,10 @@ class Handler(BaseHTTPRequestHandler):
                 return self._error(str(exc))
             self.security.audit(self._ip(), "diagnostic_trace", result["target"])
             return self._json(result)
+        if parts == ["api", "diagnostics", "neighbors"]:
+            from diagnostics import local_neighbors
+            self.security.audit(self._ip(), "diagnostic_neighbors")
+            return self._json(local_neighbors())
         if parts == ["api", "diagnostics", "connections"]:
             from diagnostics import local_connections
             self.security.audit(self._ip(), "diagnostic_sockets")
