@@ -27,6 +27,7 @@ class SecurityTests(unittest.TestCase):
         self.server.shutdown()
         self.server.server_close()
         self.thread.join(timeout=3)
+        self.store.close()
         self.temp.cleanup()
 
     def request(self, path, method="GET", body=None, cookie=None, csrf=None):
