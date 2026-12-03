@@ -4,6 +4,9 @@ from __future__ import annotations
 import csv
 import io
 import json
+import hmac
+import time
+from http.cookies import SimpleCookie
 from datetime import datetime
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -11,7 +14,7 @@ from urllib.parse import unquote, urlparse
 
 STATIC_DIR = Path(__file__).resolve().parent / "static"
 
-CSV_FORMULA_PREFIXES = ("=", "+", "-", "@", "\\t", "\\r")
+CSV_FORMULA_PREFIXES = ("=", "+", "-", "@", "\t", "\r")
 SECURITY_HEADERS = {
     "X-Content-Type-Options": "nosniff",
     "X-Frame-Options": "DENY",
@@ -40,6 +43,8 @@ MIME = {
 class Handler(BaseHTTPRequestHandler):
     store = None
     dns = None
+    security = None
+    cookie_name = "dcu_session"
     server_version = "DNSControlPro/1.0"
     protocol_version = "HTTP/1.1"
 
@@ -92,10 +97,78 @@ class Handler(BaseHTTPRequestHandler):
             "turbo_ttl": getattr(dns, "turbo_ttl", 0),
         }
 
+    def _ip(self):
+        return self.client_address[0]
+
+    def _cookie_token(self):
+        try:
+            jar = SimpleCookie()
+            jar.load(self.headers.get("Cookie", ""))
+            return jar[self.cookie_name].value if self.cookie_name in jar else ""
+        except Exception:
+            return ""
+
+    def _session(self):
+        return self.security.session(self._cookie_token())
+
+    def _authorized(self, method="GET"):
+        session = self._session()
+        if session is None:
+            if self.path.startswith("/api/"):
+                self._error("Autenticacao necessaria", 401)
+            else:
+                self._send(302, b"", "text/plain", {"Location": "/login"})
+            return False
+        if method not in ("GET", "HEAD"):
+            if not hmac.compare_digest(self.headers.get("X-CSRF-Token", ""), session["csrf"]):
+                self._error("CSRF invalido", 403)
+                return False
+        return True
+
+    def _valid_mutation(self):
+        origin = self.headers.get("Origin")
+        if origin:
+            from urllib.parse import urlsplit
+            site = urlsplit(origin)
+            target = self.headers.get("Host", "")
+            if site.scheme not in ("http", "https") or site.netloc != target:
+                self._error("Origem nao permitida", 403)
+                return False
+        if not self.headers.get("Content-Type", "").lower().startswith("application/json"):
+            self._error("Content-Type deve ser application/json", 415)
+            return False
+        return True
+
+    def _login(self):
+        if self.security.failures(self._ip()) >= 8:
+            return self._error("Muitas tentativas; aguarde 10 minutos", 429)
+        password = str(self._body().get("password") or "")
+        if not self.security.verify(password):
+            self.security.audit(self._ip(), "login_fail")
+            return self._error("Senha incorreta", 401)
+        token, csrf = self.security.create_session()
+        self.security.audit(self._ip(), "login_ok")
+        cookie = f"{self.cookie_name}={token}; Path=/; HttpOnly; SameSite=Strict; Max-Age=43200"
+        if getattr(self.server, "https_enabled", False):
+            cookie += "; Secure"
+        self._json({"ok": True, "csrf": csrf}, 200, {"Set-Cookie": cookie})
+
     # ------------------------------------------------------------------ GET
 
     def do_GET(self):
         path = urlparse(self.path).path
+        if path == "/favicon.ico":
+            return self._send(204)
+        if path == "/login":
+            if self._session():
+                return self._send(302, b"", "text/plain", {"Location": "/"})
+            return self._static("/login.html")
+        if not self._authorized():
+            return
+        if path == "/api/session":
+            return self._json({"authenticated": True, "csrf": self._session()["csrf"]})
+        if path == "/api/audit":
+            return self._json({"rows": self.security.audit_rows()})
         if path == "/api/overview":
             payload = self.store.overview()
             payload["status"] = self._status()
@@ -104,8 +177,6 @@ class Handler(BaseHTTPRequestHandler):
             return self._json({"devices": self.store.list_devices()})
         if path == "/api/export.csv":
             return self._csv()
-        if path == "/favicon.ico":
-            return self._send(204)
         return self._static(path)
 
     def _csv(self):
@@ -141,10 +212,32 @@ class Handler(BaseHTTPRequestHandler):
     # ------------------------------------------------------------------ POST
 
     def do_POST(self):
+        if not self._valid_mutation():
+            return
+        if urlparse(self.path).path == "/api/login":
+            return self._login()
+        if not self._authorized("POST"):
+            return
         parts = self._parts()
         data = self._body()
+        if parts == ["api", "logout"]:
+            self.security.logout(self._cookie_token())
+            self.security.audit(self._ip(), "logout")
+            return self._json({"ok": True}, extra={"Set-Cookie": f"{self.cookie_name}=; Path=/; HttpOnly; SameSite=Strict; Max-Age=0"})
+        if parts == ["api", "password"]:
+            from security.auth import password_problem
+            current, new = str(data.get("current") or ""), str(data.get("new") or "")
+            if not self.security.verify(current):
+                return self._error("Senha atual incorreta", 403)
+            problem = password_problem(new)
+            if problem:
+                return self._error(problem)
+            self.security.set_password(new)
+            self.security.audit(self._ip(), "password_change")
+            return self._json({"ok": True})
 
         if parts == ["api", "users"]:
+            self.security.audit(self._ip(), "user_create")
             name = str(data.get("name") or "").strip()
             email = str(data.get("email") or "").strip()
             if not name:
@@ -174,6 +267,9 @@ class Handler(BaseHTTPRequestHandler):
     # ------------------------------------------------------------------ PATCH
 
     def do_PATCH(self):
+        if not self._valid_mutation() or not self._authorized("PATCH"):
+            return
+        self.security.audit(self._ip(), "settings_or_rule_change", urlparse(self.path).path)
         parts = self._parts()
         data = self._body()
 
@@ -206,6 +302,9 @@ class Handler(BaseHTTPRequestHandler):
     # ------------------------------------------------------------------ DELETE
 
     def do_DELETE(self):
+        if not self._authorized("DELETE"):
+            return
+        self.security.audit(self._ip(), "delete", urlparse(self.path).path)
         parts = self._parts()
 
         if len(parts) == 3 and parts[0] == "api" and parts[1] == "users":
@@ -243,8 +342,11 @@ class Handler(BaseHTTPRequestHandler):
             self.dns.refresh_rules(force=True)
 
 
-def make_server(store, dns, host: str = "0.0.0.0", port: int = 8080) -> ThreadingHTTPServer:
-    handler = type("BoundHandler", (Handler,), {"store": store, "dns": dns})
+def make_server(store, dns, host: str = "0.0.0.0", port: int = 8080, security=None) -> ThreadingHTTPServer:
+    if security is None or not security.is_configured():
+        raise ValueError("Configure uma senha administrativa antes de iniciar o painel")
+    handler = type("BoundHandler", (Handler,), {"store": store, "dns": dns, "security": security})
     httpd = ThreadingHTTPServer((host, port), handler)
     httpd.daemon_threads = True
+    httpd.https_enabled = False
     return httpd
