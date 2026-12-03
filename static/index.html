@@ -141,6 +141,20 @@
           </header>
           <div id="domains-list" class="list"></div>
         </article>
+        <article class="card" style="margin-top:16px">
+          <header class="card-head"><div><h3>Bloqueio por horários</h3>
+          <p>Os horários usam o relógio do servidor. Dia 1 = segunda, 7 = domingo.</p></div></header>
+          <form id="form-schedule" style="display:flex;gap:12px;flex-wrap:wrap;align-items:end">
+            <label class="field">Domínio cadastrado<select id="schedule-domain" required></select></label>
+            <label class="field">Início<input type="time" id="schedule-start" value="18:00" required></label>
+            <label class="field">Fim<input type="time" id="schedule-end" value="22:00" required></label>
+            <label class="field" style="min-width:200px">Dias (ex.: 1,2,3,4,5)<input id="schedule-days" value="1,2,3,4,5" pattern="[1-7](,[1-7])*" required></label>
+            <button class="btn primary" type="submit">Salvar horário</button>
+          </form>
+          <p class="small muted" style="margin-top:8px">O domínio precisa estar marcado como bloqueado. Fora do horário programado, será permitido.</p>
+          <div id="schedules-list" class="list compact"></div>
+        </article>
+
       </section>
 
       <section id="atividade" class="section">
