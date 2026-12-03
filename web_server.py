@@ -220,6 +220,14 @@ class Handler(BaseHTTPRequestHandler):
             return
         parts = self._parts()
         data = self._body()
+        if parts == ["api", "diagnostics", "ping"]:
+            from diagnostics import ping_private_target
+            try:
+                result = ping_private_target(str(data.get("target") or ""), data.get("authorized") is True)
+            except ValueError as exc:
+                return self._error(str(exc))
+            self.security.audit(self._ip(), "diagnostic_ping", result["target"])
+            return self._json(result)
         if parts == ["api", "logout"]:
             self.security.logout(self._cookie_token())
             self.security.audit(self._ip(), "logout")
