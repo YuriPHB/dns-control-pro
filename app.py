@@ -137,6 +137,8 @@ def main() -> int:
     parser.add_argument("--demo", action="store_true", help="gera trafego de exemplo")
     parser.add_argument("--no-open", action="store_true", help="nao abrir o navegador")
     parser.add_argument("--no-dns", action="store_true", help="sobe apenas o painel")
+    parser.add_argument("--issue-agent-token", action="store_true", help="gera credencial para o agente, mediante senha administrativa")
+    parser.add_argument("--revoke-agents", action="store_true", help="revoga todos os agentes, mediante senha administrativa")
     parser.add_argument("--set-password", action="store_true", help="configura ou redefine a senha administrativa localmente")
     args = parser.parse_args()
 
@@ -165,6 +167,17 @@ def main() -> int:
         print("[OK] Senha administrativa configurada.")
         if args.set_password:
             return 0
+    if args.issue_agent_token or args.revoke_agents:
+        if not sys.stdin.isatty() or not security.verify(getpass.getpass("Senha administrativa: ")):
+            print("[ERRO] Autenticacao administrativa obrigatoria.")
+            return 1
+        if args.revoke_agents:
+            security.revoke_agents()
+            print("[OK] Todas as credenciais de agente foram revogadas.")
+        else:
+            print("Token do agente (mostrado apenas agora):", security.issue_agent_token())
+            print("Guarde em local protegido; nunca publique no GitHub.")
+        return 0
     if args.demo:
         seed_demo(store)
 
