@@ -1,7 +1,11 @@
 name: CI DNS Control Ultimate
+
+permissions:
+  contents: read
+
 on:
   push:
-    branches: [integracao-profissional]
+    branches: [integracao-profissional, padronizacao-profissional]
   pull_request:
     branches: [main]
 jobs:

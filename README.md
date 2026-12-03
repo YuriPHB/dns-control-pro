@@ -1,4 +1,17 @@
-# DNS Control Ultimate (versao de desenvolvimento)
+# DNS Control Ultimate
+
+[![CI Windows e Linux](https://github.com/YuriPHB/dns-control-pro/actions/workflows/ultimate-ci.yml/badge.svg?branch=integracao-profissional)](https://github.com/YuriPHB/dns-control-pro/actions/workflows/ultimate-ci.yml)
+![Python 3.10+](https://img.shields.io/badge/Python-3.10%2B-3776ab)
+![Plataformas](https://img.shields.io/badge/Windows%20%7C%20Linux%20%7C%20Web-mobile-0e7490)
+
+**Servidor DNS com filtros, monitoramento, painel administrativo e ferramentas de rede autorizadas.**
+
+**Situação:** versão integrada em desenvolvimento; recursos novos devem ser aprovados por testes e revisão antes de publicação estável.
+
+> A versão clássica continua preservada. Este README apresenta a evolução Ultimate sem declarar um APK Android ou produto homologado já existente.
+
+**Navegação:** [Guia de contribuição](CONTRIBUTING.md) · [Segurança](SECURITY.md) · [Histórico](CHANGELOG.md) · [Ecossistema](docs/ECOSSISTEMA.md) · [Servidor Linux](deploy/linux/README.md)
+
 
 > Integração do DNS Control Pro com funcionalidades de segurança e monitoramento do NetWatch DNS.
 > Esta ramificação esta em teste: nao e ainda uma versao de producao pronta para toda plataforma.
