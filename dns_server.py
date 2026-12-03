@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import logging
+import ipaddress
 import socket
 import struct
 import threading
@@ -82,8 +83,10 @@ class DNSServer:
         dedupe_seconds: int = 45,
         timeout: float = 3.0,
         turbo_ttl: int = 60,
+        allowed_networks=("127.0.0.0/8", "10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16", "100.64.0.0/10"),
     ):
         self.store = store
+        self.allowed_networks = tuple(ipaddress.ip_network(net, strict=False) for net in allowed_networks)
         self.host = host
         self.port = port
         self.upstreams = tuple(upstreams)
@@ -240,8 +243,18 @@ class DNSServer:
             except OSError:
                 pass
 
+    def _allowed(self, client_ip: str):
+        try:
+            address = ipaddress.ip_address(client_ip)
+            return any(address in net for net in self.allowed_networks)
+        except ValueError:
+            return False
+
     def _resolve(self, data: bytes, client_ip: str):
         """Decide entre bloquear, responder do cache ou repassar ao upstream."""
+        if not self._allowed(client_ip):
+            return self._error_reply(data, 5)
+
         is_query = len(data) >= 4 and not (data[2] & 0x80)
         parsed = parse_question(data) if is_query else None
         if parsed:
@@ -286,6 +299,15 @@ class DNSServer:
             self.store.add_query(client_ip, domain, qtype, blocked, category, now)
         except Exception:
             log.exception("falha ao gravar consulta %s", domain)
+
+    @staticmethod
+    def _error_reply(data: bytes, code: int):
+        end = question_end(data)
+        if end <= 12 or len(data) < 12:
+            return None
+        flags = 0x8000 | (struct.unpack("!H", data[2:4])[0] & 0x0100) | 0x0080 | (code & 0xF)
+        ident = struct.unpack("!H", data[0:2])[0]
+        return struct.pack("!HHHHHH", ident, flags, 1, 0, 0, 0) + data[12:end]
 
     @staticmethod
     def _blocked_reply(data: bytes):
