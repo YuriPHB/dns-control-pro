@@ -232,6 +232,27 @@ class Handler(BaseHTTPRequestHandler):
             return
         parts = self._parts()
         data = self._body()
+        if parts == ["api", "schedules"]:
+            try:
+                domain_id = int(data.get("domain_id"))
+                result = self.store.set_schedule(
+                    domain_id, data.get("days"), data.get("start"), data.get("end"))
+            except (ValueError, TypeError) as exc:
+                return self._error(str(exc))
+            if result is None:
+                return self._error("Dominio nao encontrado", 404)
+            self._refresh_rules()
+            self.security.audit(self._ip(), "schedule_set", str(domain_id))
+            return self._json({"schedule":result})
+        if parts == ["api", "schedules", "remove"]:
+            try:
+                domain_id = int(data.get("domain_id"))
+            except (ValueError, TypeError):
+                return self._error("Dominio invalido")
+            self.store.delete_schedule(domain_id)
+            self._refresh_rules()
+            self.security.audit(self._ip(), "schedule_remove", str(domain_id))
+            return self._json({"ok":True})
         if parts == ["api", "diagnostics", "ping"]:
             from diagnostics import ping_private_target
             try:
