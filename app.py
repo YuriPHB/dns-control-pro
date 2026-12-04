@@ -138,6 +138,35 @@ def print_banner(ip: str, web_port: int, dns_port: int, dns_ok: bool, db_path: P
     print()
 
 
+def configure_admin_password(security: SecurityStore, password_reader=None, output=None, max_attempts: int = 5) -> bool:
+    """Configura a senha inicial com confirmacao e nova tentativa em caso de erro."""
+    if password_reader is None:
+        password_reader = getpass.getpass
+    if output is None:
+        output = print
+    output("Configure uma senha com pelo menos 12 caracteres, maiusculas, minusculas e numero.")
+    output("Por seguranca, os caracteres digitados nao aparecem na tela.")
+    for attempt in range(1, max_attempts + 1):
+        try:
+            password = password_reader("Nova senha: ")
+            problem = password_problem(password)
+            if problem:
+                output("[ERRO] " + problem + " Tente novamente.")
+                continue
+            confirmation = password_reader("Confirme a senha: ")
+            if password != confirmation:
+                output("[ERRO] As duas senhas sao diferentes. Tente novamente.")
+                continue
+            security.set_password(password)
+            output("[OK] Senha administrativa configurada.")
+            return True
+        except (EOFError, KeyboardInterrupt):
+            output("\\n[ERRO] Configuracao cancelada pelo usuario.")
+            return False
+    output("[ERRO] Limite de tentativas atingido. Inicie o programa novamente.")
+    return False
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description="DNS Control Pro — bloqueio de dominios e painel local")
     parser.add_argument("--dns-port", type=int, default=None, help="porta do DNS (padrao: 53)")
@@ -170,18 +199,8 @@ def main() -> int:
         if not sys.stdin.isatty():
             print("[ERRO] Configure a senha em um terminal interativo: python app.py --set-password")
             return 1
-        print("Defina uma senha administrativa para o painel (minimo 12 caracteres).")
-        password = getpass.getpass("Nova senha: ")
-        problem = password_problem(password)
-        if problem:
-            print("[ERRO]", problem)
+        if not configure_admin_password(security):
             return 1
-        confirmation = getpass.getpass("Repita a senha: ")
-        if password != confirmation:
-            print("[ERRO] Senhas diferentes.")
-            return 1
-        security.set_password(password)
-        print("[OK] Senha administrativa configurada.")
         if args.set_password:
             return 0
     if args.issue_agent_token or args.revoke_agents:
