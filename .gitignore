@@ -12,3 +12,30 @@ venv/
 # sistema
 .DS_Store
 Thumbs.db
+
+# Artefatos de compilacao, testes e distribuicao
+build/
+dist/
+*.spec
+*.egg-info/
+.pytest_cache/
+.coverage
+htmlcov/
+# Credenciais e configuracoes pessoais
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.pfx
+*.p12
+# Backups locais, logs e temporarios
+backups/
+*.sqlite
+*.sqlite3
+*.log
+*.tmp
+*.bak
+# Editores locais
+.idea/
+.vscode/

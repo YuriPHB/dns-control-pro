@@ -1,0 +1,65 @@
+name: CI DNS Control Ultimate
+
+permissions:
+  contents: read
+
+on:
+  push:
+    branches: [integracao-profissional, padronizacao-profissional]
+  pull_request:
+    branches: [main]
+jobs:
+  tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Compilar código Python
+        run: python -m compileall -q .
+      - name: Testes unitários de segurança e integração
+        run: python -m unittest discover -s tests -v
+      - name: Testes DNS e HTTP locais
+        run: python selftest.py
+
+  windows-tests:
+    runs-on: windows-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Compilar Python
+        run: python -m compileall -q .
+      - name: Testes de seguranca e agente
+        run: python -m unittest discover -s tests -v
+
+  windows-executable:
+    needs: [windows-tests]
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Instalar empacotador
+        run: python -m pip install "pyinstaller==6.16.0"
+      - name: Criar servidor exe com dados estaticos
+        run: pyinstaller --noconfirm --clean --onedir --uac-admin --name DNS-Control-Ultimate --add-data "static;static" --add-data "config.json;." app.py
+      - name: Incluir iniciador de diagnostico no pacote
+        shell: pwsh
+        run: Copy-Item diagnosticar-inicio-windows.bat dist/DNS-Control-Ultimate/diagnosticar-inicio-windows.bat
+      - name: Criar agente exe
+        run: pyinstaller --noconfirm --clean --onefile --name DNS-Control-Agent agent.py
+      - name: Publicar executaveis para baixar
+        uses: actions/upload-artifact@v4
+        with:
+          name: DNS-Control-Ultimate-Windows
+          path: |
+            dist/DNS-Control-Ultimate/**
+            dist/DNS-Control-Agent.exe
+          retention-days: 14

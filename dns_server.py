@@ -2,10 +2,12 @@
 from __future__ import annotations
 
 import logging
+import ipaddress
 import socket
 import struct
 import threading
 import time
+from concurrent.futures import ThreadPoolExecutor
 
 log = logging.getLogger("dnscontrol.dns")
 
@@ -82,8 +84,10 @@ class DNSServer:
         dedupe_seconds: int = 45,
         timeout: float = 3.0,
         turbo_ttl: int = 60,
+        allowed_networks=("127.0.0.0/8", "10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16", "100.64.0.0/10"),
     ):
         self.store = store
+        self.allowed_networks = tuple(ipaddress.ip_network(net, strict=False) for net in allowed_networks)
         self.host = host
         self.port = port
         self.upstreams = tuple(upstreams)
@@ -99,10 +103,13 @@ class DNSServer:
         self._seen: dict[tuple, float] = {}
         self._seen_lock = threading.Lock()
         self._rules: dict[str, tuple[bool, str]] = {}
+        self._schedules: dict = {}
         self._rules_at = 0.0
         self._rules_lock = threading.Lock()
         self._cache: dict[tuple, tuple[float, bytes]] = {}
         self._cache_lock = threading.Lock()
+        self._workers = ThreadPoolExecutor(max_workers=16, thread_name_prefix='dns-req')
+        self._slots = threading.BoundedSemaphore(64)
 
     # ------------------------------------------------------------------ ciclo
 
@@ -141,6 +148,7 @@ class DNSServer:
                     pass
         if self._thread is not None:
             self._thread.join(timeout=2)
+        self._workers.shutdown(wait=True)
 
     # ------------------------------------------------------------------ regras
 
@@ -153,6 +161,7 @@ class DNSServer:
                 return
             try:
                 self._rules = self.store.blocklist()
+                self._schedules = self.store.schedule_rules()
                 self._rules_at = time.time()
             except Exception:
                 log.exception("falha ao carregar a lista de dominios")
@@ -163,7 +172,9 @@ class DNSServer:
         for i in range(len(labels)):
             hit = self._rules.get(".".join(labels[i:]))
             if hit:
-                return hit
+                from policy import domain_is_blocked
+                blocked, category = hit
+                return domain_is_blocked(".".join(labels[i:]), blocked, self._schedules), category
         return False, UNKNOWN_CATEGORY
 
     def set_turbo(self, enabled: bool) -> None:
@@ -175,6 +186,23 @@ class DNSServer:
 
     # ------------------------------------------------------------------ interno
 
+    def _submit(self, func, *args) -> bool:
+        """Limita concorrencia e fila para evitar exaustao de threads/memoria."""
+        if not self._slots.acquire(blocking=False):
+            return False
+        def job():
+            try:
+                func(*args)
+            finally:
+                self._slots.release()
+        try:
+            self._workers.submit(job)
+            return True
+        except RuntimeError:
+            self._slots.release()
+            return False
+
+
     def _loop(self) -> None:
         assert self._sock is not None
         while self._running:
@@ -184,7 +212,7 @@ class DNSServer:
                 continue
             except OSError:
                 break
-            threading.Thread(target=self._handle, args=(data, addr), daemon=True).start()
+            self._submit(self._handle, data, addr)
 
     def _tcp_loop(self) -> None:
         assert self._tcp_sock is not None
@@ -195,7 +223,8 @@ class DNSServer:
                 continue
             except OSError:
                 break
-            threading.Thread(target=self._handle_tcp, args=(conn, addr[0]), daemon=True).start()
+            if not self._submit(self._handle_tcp, conn, addr[0]):
+                conn.close()
 
     @staticmethod
     def _recv_exact(conn: socket.socket, size: int):
@@ -240,8 +269,18 @@ class DNSServer:
             except OSError:
                 pass
 
+    def _allowed(self, client_ip: str):
+        try:
+            address = ipaddress.ip_address(client_ip)
+            return any(address in net for net in self.allowed_networks)
+        except ValueError:
+            return False
+
     def _resolve(self, data: bytes, client_ip: str):
         """Decide entre bloquear, responder do cache ou repassar ao upstream."""
+        if not self._allowed(client_ip):
+            return self._error_reply(data, 5)
+
         is_query = len(data) >= 4 and not (data[2] & 0x80)
         parsed = parse_question(data) if is_query else None
         if parsed:
@@ -286,6 +325,15 @@ class DNSServer:
             self.store.add_query(client_ip, domain, qtype, blocked, category, now)
         except Exception:
             log.exception("falha ao gravar consulta %s", domain)
+
+    @staticmethod
+    def _error_reply(data: bytes, code: int):
+        end = question_end(data)
+        if end <= 12 or len(data) < 12:
+            return None
+        flags = 0x8000 | (struct.unpack("!H", data[2:4])[0] & 0x0100) | 0x0080 | (code & 0xF)
+        ident = struct.unpack("!H", data[0:2])[0]
+        return struct.pack("!HHHHHH", ident, flags, 1, 0, 0, 0) + data[12:end]
 
     @staticmethod
     def _blocked_reply(data: bytes):

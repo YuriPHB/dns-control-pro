@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>DNS Control Ultimate · Entrar</title><link rel="stylesheet" href="/styles.css"></head>
+<body style="min-height:100vh;display:grid;place-items:center;padding:20px;background:#080e1b;color:#e2e8f0">
+<main class="card" style="width:min(420px,100%);padding:28px">
+<h1 style="font-size:25px;margin-bottom:8px">DNS Control Ultimate</h1>
+<p style="color:#94a3b8;margin-bottom:26px">Acesso ao painel protegido por senha.</p>
+<form id="login-form">
+<label class="field">Senha administrativa<input name="password" type="password" autocomplete="current-password" required autofocus minlength="12"></label>
+<button class="btn primary" type="submit" style="width:100%;justify-content:center">Entrar com segurança</button>
+</form><p id="message" role="alert" style="color:#fda4af;margin-top:16px"></p>
+<p style="color:#94a3b8;font-size:12px;margin-top:20px">Acesse pela rede local confiável. Para acesso remoto, use VPN/HTTPS.</p></main>
+<script>
+"use strict";
+document.getElementById("login-form").addEventListener("submit",async (event)=>{
+ event.preventDefault();
+ const form=event.currentTarget, message=document.getElementById("message");
+ message.textContent="Autenticando...";
+ try {
+   const response=await fetch("/api/login",{method:"POST",credentials:"same-origin",headers:{"Content-Type":"application/json"},body:JSON.stringify({password:form.elements.password.value})});
+   const result=await response.json();
+   if(!response.ok)throw new Error(result.error||"Falha no login");
+   window.location.replace("/");
+ }catch(error){message.textContent=error.message;form.elements.password.value="";}
+});
+</script></body></html>

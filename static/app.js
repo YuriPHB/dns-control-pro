@@ -12,6 +12,7 @@ const NAV = {
 };
 
 const state = { data: null, search: "", lastBlocked: null, detailUser: null };
+let csrfToken = null;
 
 /* ------------------------------------------------------------------ util */
 
@@ -56,10 +57,18 @@ function toast(title, message, isError) {
 }
 
 async function api(path, options) {
+  const method = (options && options.method) || "GET";
+  if (method !== "GET" && !csrfToken) {
+    const sessionResponse = await fetch("/api/session");
+    if (!sessionResponse.ok) { window.location.assign("/login"); throw new Error("Sessao expirada"); }
+    csrfToken = (await sessionResponse.json()).csrf;
+  }
   const res = await fetch(path, {
-    headers: { "Content-Type": "application/json" },
-    ...(options || {})
+    ...(options || {}),
+    credentials: "same-origin",
+    headers: { "Content-Type": "application/json", ...(method !== "GET" ? { "X-CSRF-Token": csrfToken } : {}) }
   });
+  if (res.status === 401) { window.location.assign("/login"); throw new Error("Sessao expirada"); }
   let payload = {};
   try { payload = await res.json(); } catch (err) { payload = {}; }
   if (!res.ok) throw new Error(payload.error || "Falha na operação");
@@ -122,6 +131,7 @@ function render() {
 
   renderUsers(data);
   renderDomains(data);
+  renderSchedules(data);
   renderActivity(data);
   renderDevices(data);
   renderSettings(data);
@@ -282,10 +292,10 @@ function renderDevices(data) {
       '<div class="row">' +
         '<span class="avatar">' + icon("monitor") + "</span>" +
         '<div class="row-main">' +
-          '<div class="row-title mono">' + esc(device.ip) + "</div>" +
-          '<div class="row-sub">' + esc(owner ? owner.name : "sem usuário vinculado") + " · " + timeAgo(device.last_seen) + "</div>" +
+          '<div class="row-title mono">' + esc(device.name || device.ip) + "</div>" +
+          '<div class="row-sub">' + esc(device.ip) + " · " + esc(owner ? owner.name : "sem usuário vinculado") + " · " + timeAgo(device.last_seen) + "</div>" +
         "</div>" +
-        (owner ? '<span class="badge ok">' + esc(owner.name) + "</span>" : "") +
+        '<button class="btn" data-rename-device="' + esc(device.ip) + '">Renomear</button>' +
       "</div>"
     );
   }).join("");
@@ -561,3 +571,130 @@ $("#domain-category").innerHTML = CATEGORIES.map((category) => '<option value="'
 
 refresh(true);
 setInterval(() => { if (!document.hidden) refresh(false); }, 3000);
+
+document.getElementById("btn-logout")?.addEventListener("click", async () => {
+  await api("/api/logout", { method: "POST", body: "{}" });
+  window.location.assign("/login");
+});
+
+document.getElementById("form-diagnostic")?.addEventListener("submit", async (event) => {
+  event.preventDefault();
+  const output = document.getElementById("diag-result");
+  output.textContent = "Testando...";
+  try {
+    const result = await api("/api/diagnostics/ping", {
+      method: "POST",
+      body: JSON.stringify({
+        target: document.getElementById("diag-ip").value.trim(),
+        authorized: document.getElementById("diag-authorized").checked
+      })
+    });
+    output.textContent = (result.reachable ? "Acessivel: " : "Sem resposta: ") + result.target + "\n" +
+      (result.output || result.message || "");
+  } catch (error) { output.textContent = error.message; }
+});
+
+document.addEventListener("click", async (event) => {
+  const button = event.target.closest("[data-rename-device]");
+  if (!button) return;
+  const name = prompt("Novo nome do aparelho (ate 80 caracteres):");
+  if (name === null) return;
+  try {
+    await api("/api/devices/rename", {
+      method: "POST",
+      body: JSON.stringify({ ip: button.dataset.renameDevice, name: name.trim() })
+    });
+    await refresh();
+    toast("Aparelho renomeado");
+  } catch (error) { toast("Erro", error.message, true); }
+});
+
+document.getElementById("form-password")?.addEventListener("submit", async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const current = form.elements.current.value;
+  const next = form.elements.new.value;
+  if (next !== form.elements.confirm.value) {
+    toast("As novas senhas nao coincidem", "", true);
+    return;
+  }
+  try {
+    await api("/api/password", { method: "POST", body: JSON.stringify({ current, new: next }) });
+    form.reset();
+    window.location.assign("/login");
+  } catch (error) { toast("Nao foi possivel trocar a senha", error.message, true); }
+});
+document.getElementById("btn-audit")?.addEventListener("click", async () => {
+  const list = document.getElementById("audit-list");
+  try {
+    const result = await api("/api/audit");
+    list.textContent = "";
+    for (const item of result.rows) {
+      const row = document.createElement("div");
+      row.className = "row";
+      row.textContent = new Date(item.ts * 1000).toLocaleString("pt-BR") +
+        " · " + item.action + " · " + item.ip + " · " + (item.detail || "");
+      list.appendChild(row);
+    }
+    if (!result.rows.length) list.textContent = "Nenhuma ação registrada.";
+  } catch (error) { list.textContent = error.message; }
+});
+
+function renderSchedules(data) {
+  const select = document.getElementById("schedule-domain");
+  if (!select || !data.domains) return;
+  const old = select.value;
+  select.innerHTML = data.domains.map((d) => '<option value="' + d.id + '">' + esc(d.domain) + '</option>').join("");
+  if ([...select.options].some((o) => o.value === old)) select.value = old;
+  const list = document.getElementById("schedules-list");
+  list.innerHTML = (data.schedules || []).map((s) => {
+    const days = s.days.map((day) => day + 1).join(",");
+    return '<div class="row"><div class="row-main"><strong>' + esc(s.domain) + '</strong>' +
+      '<div class="row-sub">Dias ' + esc(days) + ' · ' + esc(s.start) + '–' + esc(s.end) +
+      '</div></div><button class="btn" data-schedule-remove="' + s.domain_id + '">Remover horário</button></div>';
+  }).join("") || '<div class="empty">Sem horários especiais. O bloqueio segue a configuração normal.</div>';
+}
+document.getElementById("form-schedule")?.addEventListener("submit", async (event) => {
+  event.preventDefault();
+  const days = document.getElementById("schedule-days").value.split(",").map((x) => Number(x.trim()) - 1);
+  try {
+    await api("/api/schedules", {method:"POST", body:JSON.stringify({
+      domain_id:Number(document.getElementById("schedule-domain").value),
+      days, start:document.getElementById("schedule-start").value,
+      end:document.getElementById("schedule-end").value
+    })});
+    toast("Horário salvo", "O servidor DNS aplicará a regra.");
+    await refresh();
+  } catch (error) { toast("Erro no horário",error.message,true); }
+});
+document.addEventListener("click", async (event) => {
+  const button = event.target.closest("[data-schedule-remove]");
+  if (!button) return;
+  try {
+    await api("/api/schedules/remove", {method:"POST",
+      body:JSON.stringify({domain_id:Number(button.dataset.scheduleRemove)})});
+    toast("Horário removido");
+    await refresh();
+  } catch (error) { toast("Erro ao remover",error.message,true); }
+});
+
+async function diagnosticRequest(path, payload) {
+  const output = document.getElementById("diag-result");
+  output.textContent = "Executando diagnóstico...";
+  try {
+    const result = await api(path, { method:"POST", body: JSON.stringify(payload) });
+    output.textContent = result.output || (result.ips || []).join("\n") || result.error || result.message || "Concluído.";
+  } catch (error) { output.textContent = error.message; }
+}
+document.getElementById("btn-trace")?.addEventListener("click", () => diagnosticRequest(
+  "/api/diagnostics/traceroute", {
+    target:document.getElementById("diag-ip").value.trim(),
+    authorized:document.getElementById("diag-authorized").checked
+  }));
+document.getElementById("btn-netstat")?.addEventListener("click", () => diagnosticRequest(
+  "/api/diagnostics/connections", {}));
+document.getElementById("btn-lookup")?.addEventListener("click", () => diagnosticRequest(
+  "/api/diagnostics/lookup", {domain:document.getElementById("diag-domain").value.trim()}));
+
+document.getElementById("btn-neighbors")?.addEventListener("click", () => diagnosticRequest(
+  "/api/diagnostics/neighbors", {}));

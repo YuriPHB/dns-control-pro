@@ -1,4 +1,121 @@
-# DNS Control Pro
+# DNS Control Ultimate
+
+[![CI Windows e Linux](https://github.com/YuriPHB/dns-control-pro/actions/workflows/ultimate-ci.yml/badge.svg?branch=integracao-profissional)](https://github.com/YuriPHB/dns-control-pro/actions/workflows/ultimate-ci.yml)
+![Python 3.10+](https://img.shields.io/badge/Python-3.10%2B-3776ab)
+![Plataformas](https://img.shields.io/badge/Windows%20%7C%20Linux%20%7C%20Web-mobile-0e7490)
+
+**Servidor DNS com filtros, monitoramento, painel administrativo e ferramentas de rede autorizadas.**
+
+**Situação:** versão integrada em desenvolvimento; recursos novos devem ser aprovados por testes e revisão antes de publicação estável.
+
+> A versão clássica continua preservada na ramificação principal. O APK Android disponível é experimental; o produto ainda não foi homologado em equipamentos reais.
+
+**Navegação:** [Guia de contribuição](CONTRIBUTING.md) · [Segurança](SECURITY.md) · [Histórico](CHANGELOG.md) · [Ecossistema](docs/ECOSSISTEMA.md) · [Servidor Linux](deploy/linux/README.md)
+
+
+> Integração do DNS Control Pro com funcionalidades de segurança e monitoramento do NetWatch DNS.
+> Esta ramificação esta em teste: nao e ainda uma versao de producao pronta para toda plataforma.
+
+## Comece aqui — Windows
+
+1. Instale Python 3.10+.
+2. Execute `iniciar-dns-control.bat` como administrador.
+3. Na primeira execucao, digite e confirme a senha do painel (minimo 12 caracteres, maiuscula, minuscula e numero).
+4. Abra `http://127.0.0.1:8080` e entre com a senha criada.
+5. Para trocar a senha, execute `configurar-senha.bat` ou `python app.py --set-password`.
+
+O servidor DNS fica disponivel na porta 53 para os clientes configurados para usá-lo. O **painel administrativo**, por seguranca, usa somente `127.0.0.1:8080` inicialmente. Para acesso em outro aparelho (inclusive Android), use VPN ou reverse proxy HTTPS configurado pelo administrador. Nao encaminhe a porta HTTP 8080 diretamente para a Internet.
+
+## Executavel para Windows (sem instalar Python)
+
+A rotina `CI DNS Control Ultimate` no GitHub Actions cria o pacote
+`DNS-Control-Ultimate-Windows` depois que os testes Windows passam.
+Acesse a aba **Actions**, abra a execucao verde mais recente da ramificacao
+`integracao-profissional` e baixe o artefato ZIP em **Artifacts**.
+Extraia a pasta inteira e execute `DNS-Control-Ultimate.exe`. No Windows,
+a porta DNS 53 solicita privilegios de administrador. O ZIP inclui tambem
+o executavel do agente de avisos, que usa `DNS_AGENT_TOKEN`.
+
+O executavel empacotado grava dados em `%LOCALAPPDATA%/DNSControlUltimate`, separados dos arquivos internos. Esses executaveis sao compilações de desenvolvimento, nao um instalador
+assinado/validado em hardware real. Se o antivirus alertar, verifique
+a origem no proprio GitHub; nao desative o antivirus por conta disso.
+
+## Redes autorizadas e HTTPS
+
+`config.json` inclui `allowed_networks`: por padrao aceita redes
+RFC1918, loopback e CGNAT, negando consultas DNS de IPs externos com REFUSED.
+Para redes de laboratorio autorizadas, ajuste a lista explicitamente.
+O painel web continua limitado ao localhost por padrao.
+
+Se configurar um proxy HTTPS para acesso remoto, defina
+`"external_https": true` em `config.json` **e use sempre a URL HTTPS**
+para login; isso marca o cookie de sessao como Secure. Caso use HTTP
+localhost para desenvolvimento, deixe essa configuracao falsa.
+Nao confie apenas em HTTPS sem autenticar acesso e restringir rede.
+
+## Recursos já integrados nesta ramificação
+
+- DNS UDP/TCP, bloqueio por dominio e subdominio, cache e log SQLite do DNS Control Pro.
+- Painel responsivo, login com senha scrypt, sessoes, CSRF, logout e auditoria de acesso.
+- Exportacao CSV neutralizada para formulas e cabecalhos HTTP de seguranca.
+- Diagnosticos sob demanda: ping e traceroute de IP privado autorizado, consulta DNS, conexoes locais e vizinhos conhecidos pela tabela ARP (sem varredura ativa).
+- Agente opt-in para Windows/Linux: avisos de dominios bloqueados por credencial revogavel.
+- Nomeacao de aparelhos e auditoria/trilha de acesso no painel.
+- Web app responsivo e APK Android experimental (cliente HTTPS e servidor DNS LAN UDP na porta 5300, sem root).
+- Bloqueio por horários e dias da semana no fuso local do servidor.
+- Backup SQLite consistente, servico Linux systemd e Docker Compose com volume persistente.
+- Testes de seguranca e regressao no GitHub Actions (Linux e Windows).
+
+## Agente de avisos nos computadores
+
+No computador servidor, com um terminal aberto:
+
+```bash
+python app.py --issue-agent-token
+```
+
+Informe a senha administrativa e guarde o token exibido. No computador com agente, configure a variavel de ambiente `DNS_AGENT_TOKEN` com esse token e execute:
+
+```bash
+python agent.py --server http://127.0.0.1:8080
+```
+
+Esse exemplo so funciona quando agente e servidor estao no **mesmo computador**. Para agente remoto, configure uma URL HTTPS valida e rode `python agent.py --server https://seu-servidor`. HTTP fora do localhost e recusado. O agente mostra uma janela quando detecta novos bloqueios (pode usar `--console` para nao abrir janelas). Revoque todas as credenciais com `python app.py --revoke-agents`.
+
+## Linux
+
+Prepare Python 3.10+, usuario de servico `dnscontrol`, diretorio `/opt/dns-control-ultimate` com codigo e diretorio de dados `/var/lib/dns-control-ultimate` gravavel por `dnscontrol`. Configure a senha uma vez com:
+
+```bash
+sudo -u dnscontrol python3 /opt/dns-control-ultimate/app.py --set-password --db /var/lib/dns-control-ultimate/dns-control.db
+```
+
+Depois instale `deploy/linux/dns-control-ultimate.service` como unidade systemd, confira caminhos, execute `sudo systemctl daemon-reload`, `sudo systemctl enable --now dns-control-ultimate`. A porta 53 exige capacidade de bind, configurada na unidade de exemplo.
+
+## Backup
+
+```bash
+python backup.py --db dns-control.db
+```
+
+Guarde os backups em local privado: incluem historico de rede, usuarios e hashes de credenciais.
+
+## Android
+
+O painel web é responsivo e um APK Android **de desenvolvimento** pode ser baixado nos artefatos do workflow **Android APK (cliente do painel)**. Esse app inclui cliente HTTPS e serviço DNS local UDP **porta 5300**, com lista de bloqueio independente. A porta convencional **53** só poderá ser atendida por meio de redirecionamento de rede ou privilégios adequados. O APK não foi testado em aparelho físico e **não sincroniza ainda as regras com o servidor central**. Consulte [instruções e limitações Android](android/README.md).
+
+## Testes
+
+```bash
+python -m unittest discover -s tests -v
+python selftest.py
+```
+
+---
+
+# DNS Control Pro — documentação histórica da base original
+
+> **Atenção:** o conteúdo abaixo descreve o projeto antigo, antes do login obrigatório, do servidor DNS restrito e do APK Android. Para instalar a edição Ultimate, use as instruções acima.
 
 [![Python 3.10+](https://img.shields.io/badge/python-3.10%2B-3776ab.svg)](https://www.python.org/)
 [![Windows](https://img.shields.io/badge/Windows-pronto%20para%20usar-0078d4.svg)](#in%C3%ADcio-r%C3%A1pido)
@@ -167,7 +284,7 @@ As configurações de porta, upstream e retenção ficam em `config.json`:
 - Consultas repetidas do mesmo aparelho ao mesmo domínio são agrupadas por **45 segundos** (`dedupe_seconds`) para o log ficar legível.
 - As únicas conexões externas são as consultas DNS repassadas aos upstreams (Cloudflare/Google).
 
-> O painel **não tem senha** e escuta a rede local. Use em uma rede doméstica confiável; se precisar de login, é o próximo passo do roadmap.
+> Na ramificacao Ultimate, o painel exige senha e escuta localhost por padrao; o texto acima refere-se a versao Pro original.
 
 ## Teste automático
 
@@ -194,7 +311,7 @@ O [NetWatch](https://github.com/YuriPHB/netwatch-dns) **monitora** o que a rede 
 
 ## Roadmap
 
-- [ ] Login com senha no painel
+- [x] Login com senha no painel (na ramificacao Ultimate)
 - [ ] Bloqueio por categoria inteira e por horário (ex.: jogos só à noite)
 - [ ] Agendamento de perfis (pausar internet de um aparelho)
 - [ ] Gráfico de top domínios por usuário
